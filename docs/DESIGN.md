@@ -15,7 +15,7 @@
    - 七层记忆模型（`soul` / `user` / `project` / `fact` / `lesson` / `topic` / `rules`）；
    - `SessionStart` 首轮长期记忆快照注入（不改写用户首条 prompt，首轮不跑关键词命中）；
    - `PreInvocation` 次轮起关键词命中 top-2（严格按会话去重，避免上下文重复堆积）；
-   - `PostToolUse` 计数 + `Stop` 触发 ≥7 步反思提醒；
+   - `PostToolUse` 过滤 UI/流程元工具并跨轮累计实质步数 + `Stop` 放行打标 + 次轮 `PreInvocation` 延迟注入反思提醒（默认 `reflectMode: "preinvocation"`，可选 `"stop"` / `"off"`）；
    - 常驻静态 `rules/AGENTS.md`（KV 缓存友好）；
    - `/dream` 三轮整理（原子记忆 / topic / 项目总结）；
    - 外部工作区 `.hakimem` 信任门（`/hakimem-trust`）与 DSH 老库只读迁移（`/hakimem-migrate`）。
@@ -44,10 +44,10 @@
 | 事件 | 配置结构 | 关键输入字段 | 支持的输出能力 | 关键约束与坑点 |
 | :--- | :--- | :--- | :--- | :--- |
 | `SessionStart` | 扁平 handler 数组 | `conversationId`, `workspacePaths`, `cwd`, `lastUserInput`, `modelName` | `injectSteps`（`systemMessage` 等） | 仅在新会话开始、首次模型调用前触发一次 |
-| `PreInvocation` | 扁平 handler 数组 | 同上 + `invocationNum`, `initialNumSteps` | `injectSteps`, `terminationBehavior` | **同轮工具循环中每次调用模型都会触发**，且 `injectSteps` 会持久化留在会话历史！必须区分新用户轮次并严格去重 |
+| `PreInvocation` | 扁平 handler 数组 | 同上 + `invocationNum`, `initialNumSteps` | `injectSteps`, `terminationBehavior` | **同轮工具循环中每次调用模型都会触发**，且 `injectSteps` 会持久化留在会话历史！必须区分新用户轮次并严格去重；同时承担 `reflectPending` 延迟反思提醒注入 |
 | `PreToolUse` | 分组 `{ matcher, hooks }` | 同上 + `toolCall.{id, name, args}`, `stepIdx` | `decision`, `reason`, `overwrite`, `permissionOverrides` | 匹配工具名如 `call_mcp_tool\|mcp_.*`；非零退出会记录错误，不可滥用 `overwrite`（会给工具结果加重写提示） |
-| `PostToolUse` | 分组 `{ matcher, hooks }` | 同上 + `toolCall`, `stepIdx`, `error` | **仅 `{}`（不支持 `injectSteps`）** | 无法读取工具返回值，也无法在 `PostToolUse` 直接注入反思消息 |
-| `Stop` | 扁平 handler 数组 | 同上 + `executionNum`, `terminationReason`, `fullyIdle`, `continuationActive` | `decision` (`"continue"`), `reason` | **承接 ≥7 步反思提醒的官方通道**；必须检查 `continuationActive` 与 `terminationReason === "NO_TOOL_CALL"` 防止死循环 |
+| `PostToolUse` | 分组 `{ matcher, hooks }` | 同上 + `toolCall`, `stepIdx`, `error` | **仅 `{}`（不支持 `injectSteps`）** | 无法读取工具返回值，也无法在 `PostToolUse` 直接注入反思消息；需过滤 UI/流程元工具后跨轮累计实质步数 |
+| `Stop` | 扁平 handler 数组 | 同上 + `executionNum`, `terminationReason`, `fullyIdle`, `continuationActive` | `decision` (`"continue"`), `reason` | 默认模式仅用于回合结束打标 `reflectPending` 并直接返回 `{}`（避免 AGY 前端折叠吞正文及 ACP 回复污染）；仅在显式配置 `reflectMode="stop"` 时才发 `continue` |
 
 > **Hook 容错铁律**（来自卸载 `antigravity-pet` 的教训）：
 > - `hooks.json` 以 `<plugin-root>` 为 `cwd` 执行，使用相对路径 `node ./scripts/hook.mjs <event>`（Windows 下由 `cmd /c` 拉起）。
@@ -106,7 +106,7 @@ flowchart TB
 #### A. 全局数据目录（`HAKIMEM_HOME`）
 默认位置为 `~/.gemini/config/hakimem/`（支持通过环境变量 `HAKIMEM_HOME` 覆盖，方便测试隔离或自定义迁移；若未设置且 `PLUGIN_DATA` 可用时仍优先使用稳定的 `~/.gemini/config/hakimem/` 以保证 App/CLI/IDE 多端共享同一份全局记忆与信任注册表）：
 - `global.db` / `global.db.bak`：全局记忆 SQLite 数据库及增量备份。
-- `config.json`：可选用户配置文件（`promptLang`、`hitTopK`、`hitStopwords`、`profileMax`、`reflectTurns`、`rulesReviewDays`、`privacyEnabled`、`backupEnabled`）。
+- `config.json`：可选用户配置文件（`promptLang`、`hitTopK`、`hitStopwords`、`profileMax`、`reflectTurns`、`reflectSteps`、`reflectMode`、`rulesReviewDays`、`privacyEnabled`、`backupEnabled`）。
 - `trusted-workspaces/<sha256(normalizedGitRoot)>.json`：工作区信任门注册表（存于用户主目录，外部仓库不可伪造）。
 - `sessions/<safeConversationId>.json`：会话可见集与轮次状态账本（**刻意放在全局目录而非工作区目录**，确保未信任仓库或只读/全局闲聊会话不会在工作区留下 `.hakimem/` 脏文件）。
 - `runtime/call-context.json` & `runtime/latest-context.json`：Hook 与 MCP Server 之间的上下文桥接文件。
@@ -220,20 +220,17 @@ sequenceDiagram
     A->>M: 调用 memory_project / memory_search / memory_remember
     M->>S: 依据参数 / call-context / latest-context 解析归属库并执行
     A->>H: PostToolUse
-    H->>S: 若非 memory_* 工具则 toolSteps++；若为 memory_* 工具则 toolSteps=0
+    H->>S: 忽略 UI/流程元工具；memory_* 清零步数与轮次；实质工具步数++
     A->>U: 返回 Turn 1 回答
     H->>S: Stop (terminationReason=NO_TOOL_CALL)
-    alt toolSteps >= reflectTurns (默认 7) 且 continuationActive=false
-        H-->>A: {"decision":"continue","reason":"[hakimem-reflect] 反思提醒..."}
-    else 正常结束
-        H->>S: 置 awaitingNewTurn=true, toolSteps=0
-    end
+    S->>S: 累加无记忆轮次；若步数>=reflectSteps(15) 或 轮次>=reflectTurns(7) 则置 reflectPending=true
+    H-->>A: 默认 preinvocation 模式直接返回 {} 放行（零折叠吞正文）；置 awaitingNewTurn=true
 
     Note over U,A: Turn 2+ 用户发送新消息
     U->>H: PreInvocation (lastUserInput, conversationId)
-    H->>S: 检测到 awaitingNewTurn=true → turnSeq=2, awaitingNewTurn=false
-    H->>S: 跑 keywordHitScore(lastUserInput) top-2，排除 seen.injected
-    H-->>A: injectSteps: 仅注入新命中的记忆 (无命中则不注入)
+    H->>S: 检测到 awaitingNewTurn=true → turnSeq++, awaitingNewTurn=false
+    H->>S: 跑 keywordHitScore(lastUserInput) top-2；若 reflectPending=true 则附带旁白反思提醒并清零计数
+    H-->>A: injectSteps: 合并注入命中记忆与（如有）延迟反思提醒
 ```
 
 ### 5.2 Hook 核心细节设计
@@ -244,18 +241,20 @@ sequenceDiagram
      - `PreInvocation` 仅在 `awaitingNewTurn === true` 时推进 `turnSeq++` 并置 `awaitingNewTurn = false`；
      - **Turn 1**（`turnSeq === 1`）不执行关键词命中（1:1 对齐 `meow-memory`「首轮不跑关键词命中」）；
      - **Turn ≥ 2**（`turnSeq >= 2`）才基于 `lastUserInput` 执行关键词命中并注入未见过的新命中；同轮内后续模型调用因 `awaitingNewTurn === false` 直接放行 `{}`。
-     - `Stop`（且不再 `continue`）时重置 `awaitingNewTurn = true, consecutiveNonMemorySteps = 0`。
-     - 兜底：若用户上轮未正常触发 `Stop`（如中断）且 `lastUserInput` 文本发生变化，同样判定为新用户轮次，确保下一轮不漏检。
-2. **≥7 步反思触发机制（`PostToolUse` + `Stop`）**：
+     - `Stop` 时置 `awaitingNewTurn = true`（不重置跨轮累计的 `consecutiveNonMemorySteps` / `consecutiveNonMemoryTurns`）。
+     - 兜底：若用户上轮未正常触发 `Stop`（如中断）且 `lastUserInput` 文本发生变化，同样判定为新用户轮次并补记无记忆轮次与待反思状态。
+2. **跨轮反思触发机制（`PostToolUse` + `Stop` 打标 + `PreInvocation` 延迟注入）**：
    - `PostToolUse`（`matcher: "*"`）读取 `toolCall.name`（若为 `call_mcp_tool` 则进一步检查 `args.ToolName`、`args.ServerName`）：
-     - 命中 `hakimem` 记忆写/读工具（`memory_remember`、`memory_update`、`memory_dream` 等以 `memory_` 开头工具）→ `consecutiveNonMemorySteps = 0`（已主动记忆，重置计数）；
-     - 其他工具 → `consecutiveNonMemorySteps += 1`。
+     - 忽略纯 UI / 流程控制元工具（`update_focus`、`update_steps`、`enter_plan_mode`、`exit_plan_mode`、`ask_question`、`list_plugin_accounts`、`manage_task`、`manage_subagents`、`schedule`、`send_message`）；
+     - 命中 `hakimem` 记忆工具（含 `call_mcp_tool` 延迟工具）→ 清零 `consecutiveNonMemorySteps`、`consecutiveNonMemoryTurns`、`reflectPending = false`，置 `lastToolWasMemory = true`、`turnUsedMemory = true`；
+     - 其他实质工具 → `lastToolWasMemory = false`、`consecutiveNonMemorySteps += 1`。
      - `PostToolUse` 固定返回 `{}`。
-   - `Stop` Hook 检查：
-     - 仅当 `terminationReason === 'NO_TOOL_CALL'`、`continuationActive !== true`、且 `consecutiveNonMemorySteps >= reflectTurns`（默认 `7`）时：
-     - 清零 `consecutiveNonMemorySteps`（防重复），返回：
-       `{ "decision": "continue", "reason": "<reflect.md 填充后的反思指引>" }`；
-     - 否则置 `awaitingNewTurn = true`、`consecutiveNonMemorySteps = 0`，返回 `{}`。
+   - `Stop` Hook 检查（受 `reflectMode` 与环境变量 `HAKIMEM_REFLECT_MODE` / `HAKIMEM_DISABLE_REFLECT=1` 控制）：
+     - 仅当 `terminationReason === 'NO_TOOL_CALL'`、`fullyIdle` 且 `!continuationActive` 时，依据 `!turnUsedMemory` 累加或清零 `consecutiveNonMemoryTurns`；
+     - 默认 `reflectMode === 'preinvocation'`：若 `!lastToolWasMemory` 且满足 `consecutiveNonMemorySteps >= reflectSteps`（默认 `15`）或 `consecutiveNonMemoryTurns >= reflectTurns`（默认 `7`），仅打标 `reflectPending = true`，**直接返回 `{}` 放行**，绝不拦截前端已输出的正式正文；
+     - 仅当用户显式配置 `reflectMode === 'stop'` 时，才返回 `{ "decision": "continue", "reason": "<reflect.md 防折叠加固版>" }`；
+     - 当 `reflectMode === 'off'`（或 `HAKIMEM_DISABLE_REFLECT=1`）时完全关闭反思调度。
+   - 下一条用户消息进入 `PreInvocation`（Turn ≥ 2）且 `reflectPending === true` 时，将精简旁白版 `reflect-preinvocation.md` 与当轮关键词命中（如有）合并放入同一条 `systemMessage` 注入，同时清零 `reflectPending`、`consecutiveNonMemorySteps` 与 `consecutiveNonMemoryTurns`。
 
 ### 5.3 多工作区并发下的 Hook ↔ MCP 上下文桥
 由于全局插件的 MCP Server 是按进程挂载、工具 schema 中默认不要求模型每次手传 `conversationId` 或 `workspace`，因此 MCP 工具调用通过以下 4 级优先级精确解析当前上下文：
@@ -346,6 +345,7 @@ hakimem/
 │       ├── labels.md
 │       ├── tools.md
 │       ├── reflect.md
+│       ├── reflect-preinvocation.md
 │       ├── dream-header.md
 │       ├── dream-atomic.md
 │       ├── dream-topic.md

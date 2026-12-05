@@ -15,7 +15,7 @@ import {
 } from './db.mjs'
 import { finishDream, prepareDream } from './dream.mjs'
 import { buildProjectSectionText } from './inject.mjs'
-import { resolveWorkspaceRoot } from './paths.mjs'
+import { resolveReflectMode, resolveWorkspaceRoot } from './paths.mjs'
 import { fillTemplate, keyedValue, resolveSlotText } from './prompts.mjs'
 import {
   consumePreToolContext,
@@ -673,6 +673,13 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
               accessedCount: sess.accessed.length,
               writtenCount: sess.written.length,
               consecutiveNonMemorySteps: sess.consecutiveNonMemorySteps,
+              consecutiveNonMemoryTurns: sess.consecutiveNonMemoryTurns,
+              reflectPending: sess.reflectPending,
+            },
+            reflect: {
+              mode: resolveReflectMode(store.config),
+              reflectTurns: store.config.reflectTurns,
+              reflectSteps: store.config.reflectSteps,
             },
           },
           null,

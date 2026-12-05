@@ -7,8 +7,13 @@
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildFirstTurnSnapshot, buildTurnHitInjection } from '../src/inject.mjs'
-import { getHakimemHome, logsDir, resolveWorkspaceRoot } from '../src/paths.mjs'
-import { buildReflectPrompt, isMemoryToolCall } from '../src/reflect.mjs'
+import { getHakimemHome, logsDir, resolveReflectMode, resolveWorkspaceRoot } from '../src/paths.mjs'
+import {
+  buildReflectPrompt,
+  isIgnoredMetaTool,
+  isMemoryToolCall,
+  shouldScheduleReflect,
+} from '../src/reflect.mjs'
 import {
   recordLatestContext,
   recordPreToolContext,
@@ -98,17 +103,22 @@ function runEvent(eventHint) {
   if (event === 'PostToolUse') {
     const toolName = String(payload.toolCall?.name ?? '')
     const toolArgs = payload.toolCall?.args ?? {}
+    if (isIgnoredMetaTool(toolName)) {
+      return {}
+    }
     updateSession(
       conversationId,
       (s) => {
         s.lastToolName = toolName
         if (isMemoryToolCall(toolName, toolArgs)) {
           s.consecutiveNonMemorySteps = 0
+          s.consecutiveNonMemoryTurns = 0
+          s.reflectPending = false
+          s.lastToolWasMemory = true
+          s.turnUsedMemory = true
         } else {
+          s.lastToolWasMemory = false
           s.consecutiveNonMemorySteps += 1
-          if (s.consecutiveNonMemorySteps > s.maxConsecutiveSteps) {
-            s.maxConsecutiveSteps = s.consecutiveNonMemorySteps
-          }
         }
       },
       home,
@@ -131,8 +141,12 @@ function runEvent(eventHint) {
           s.turnSeq = 0
           s.awaitingNewTurn = true
           s.consecutiveNonMemorySteps = 0
-          s.maxConsecutiveSteps = 0
+          s.consecutiveNonMemoryTurns = 0
           s.lastToolName = null
+          s.lastToolWasMemory = false
+          s.turnUsedMemory = false
+          s.reflectPending = false
+          s.reflectedTurnSeq = 0
         },
         home,
       )
@@ -159,40 +173,68 @@ function runEvent(eventHint) {
       })
       const userText = typeof payload.lastUserInput === 'string' ? payload.lastUserInput : ''
       const userHash = userText ? sha256Text(userText) : null
+      const reflectMode = resolveReflectMode(store.config)
 
       let isNewUserTurn = false
       let currentTurnSeq = 0
+      let shouldInjectReflect = false
       updateSession(
         conversationId,
         (s) => {
           const promptChanged = Boolean(userHash && s.lastUserInputHash && userHash !== s.lastUserInputHash)
           if (s.awaitingNewTurn || promptChanged) {
+            // 兜底：若上一轮未正常触发 Stop（如中断），在跨入新轮次时补记轮次与待反思标记
+            if (!s.awaitingNewTurn && s.turnSeq >= 1) {
+              if (!s.turnUsedMemory) {
+                s.consecutiveNonMemoryTurns += 1
+              } else {
+                s.consecutiveNonMemoryTurns = 0
+              }
+              if (reflectMode === 'preinvocation' && shouldScheduleReflect(s, store.config)) {
+                s.reflectPending = true
+              }
+            }
+
             isNewUserTurn = true
             s.turnSeq += 1
             s.awaitingNewTurn = false
-            s.consecutiveNonMemorySteps = 0
-            s.maxConsecutiveSteps = 0
+            s.turnUsedMemory = false
+            s.lastToolWasMemory = false
             s.lastToolName = null
             if (userHash) s.lastUserInputHash = userHash
+
+            if (reflectMode === 'preinvocation' && s.turnSeq >= 2 && s.reflectPending) {
+              shouldInjectReflect = true
+              s.reflectPending = false
+              s.consecutiveNonMemorySteps = 0
+              s.consecutiveNonMemoryTurns = 0
+              s.reflectedTurnSeq = s.turnSeq
+            } else if (reflectMode !== 'preinvocation') {
+              s.reflectPending = false
+            }
           }
           currentTurnSeq = s.turnSeq
         },
         home,
       )
 
-      // Turn 1 不跑关键词命中（对齐 meow-memory：首轮只注入长期记忆快照）
-      if (!isNewUserTurn || currentTurnSeq <= 1 || !userText.trim()) {
+      // Turn 1 不跑关键词命中与延迟反思注入（对齐首轮只注入长期记忆快照）
+      if (!isNewUserTurn || currentTurnSeq <= 1) {
         return {}
       }
 
-      const hitBlock = buildTurnHitInjection(store, wsRoot, conversationId, userText)
-      if (!hitBlock) return {}
+      const hitBlock = userText.trim() ? buildTurnHitInjection(store, wsRoot, conversationId, userText) : null
+      const reflectText = shouldInjectReflect
+        ? buildReflectPrompt(store, wsRoot, { mode: 'preinvocation' })
+        : null
+      const combined = [hitBlock?.text, reflectText].filter(Boolean).join('\n\n---\n\n')
+      if (!combined) return {}
       // 注意：不可在 systemMessage 中附带非空 metadata，否则 protojson 报类型错或 AGY 宿主 ScrubInternalFields 会 Go panic 丢弃整条注入
       return {
         injectSteps: [
           {
             systemMessage: {
-              systemMessage: hitBlock.text,
+              systemMessage: combined,
             },
           },
         ],
@@ -200,42 +242,56 @@ function runEvent(eventHint) {
     }
 
     if (event === 'Stop') {
+      const reflectMode = resolveReflectMode(store.config)
       const reason = String(payload.terminationReason ?? 'NO_TOOL_CALL')
       const continuationActive = payload.continuationActive === true
       const fullyIdle = payload.fullyIdle !== false
 
-      let shouldReflect = false
+      let shouldReflectStop = false
       updateSession(
         conversationId,
         (s) => {
-          const threshold = store.config.reflectTurns
-          const lastIsMem = isMemoryToolCall(s.lastToolName, {})
-          if (
-            reason === 'NO_TOOL_CALL' &&
-            fullyIdle &&
-            !continuationActive &&
-            s.maxConsecutiveSteps >= threshold &&
-            !lastIsMem &&
-            s.reflectedTurnSeq !== s.turnSeq
-          ) {
-            shouldReflect = true
-            s.reflectedTurnSeq = s.turnSeq
-            s.consecutiveNonMemorySteps = 0
-            s.maxConsecutiveSteps = 0
+          if (reason === 'NO_TOOL_CALL' && fullyIdle && !continuationActive) {
+            if (!s.turnUsedMemory) {
+              s.consecutiveNonMemoryTurns += 1
+            } else {
+              s.consecutiveNonMemoryTurns = 0
+            }
+
+            if (
+              reflectMode === 'stop' &&
+              !s.lastToolWasMemory &&
+              s.reflectedTurnSeq !== s.turnSeq &&
+              shouldScheduleReflect(s, store.config)
+            ) {
+              shouldReflectStop = true
+              s.reflectedTurnSeq = s.turnSeq
+              s.consecutiveNonMemorySteps = 0
+              s.consecutiveNonMemoryTurns = 0
+              s.reflectPending = false
+            } else {
+              if (reflectMode === 'preinvocation' && shouldScheduleReflect(s, store.config)) {
+                s.reflectPending = true
+              } else if (reflectMode === 'off') {
+                s.reflectPending = false
+              }
+              s.awaitingNewTurn = true
+              s.lastToolName = null
+              s.lastToolWasMemory = false
+            }
           } else {
             s.awaitingNewTurn = true
-            s.consecutiveNonMemorySteps = 0
-            s.maxConsecutiveSteps = 0
             s.lastToolName = null
+            s.lastToolWasMemory = false
           }
         },
         home,
       )
 
-      if (shouldReflect) {
+      if (shouldReflectStop) {
         return {
           decision: 'continue',
-          reason: buildReflectPrompt(store, wsRoot),
+          reason: buildReflectPrompt(store, wsRoot, { mode: 'stop' }),
         }
       }
       return {}

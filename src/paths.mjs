@@ -10,12 +10,16 @@ import { fileURLToPath } from 'node:url'
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const WORKSPACE_DATA_DIR = '.hakimem'
 
+export const VALID_REFLECT_MODES = new Set(['preinvocation', 'stop', 'off'])
+
 export const DEFAULT_CONFIG = Object.freeze({
   promptLang: 'zh',
   hitTopK: 2,
   titleMax: 40,
   profileMax: 0,
   reflectTurns: 7,
+  reflectSteps: 15,
+  reflectMode: 'preinvocation',
   rulesReviewDays: 7,
   hitStopwords: [],
   privacyEnabled: false,
@@ -127,12 +131,15 @@ export function loadConfig(home = getHakimemHome()) {
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'))
     if (!raw || typeof raw !== 'object') return { ...DEFAULT_CONFIG, hitStopwords: [] }
+    const rawMode = typeof raw.reflectMode === 'string' ? raw.reflectMode.trim().toLowerCase() : ''
     return {
       promptLang: typeof raw.promptLang === 'string' && raw.promptLang.trim() ? raw.promptLang.trim() : DEFAULT_CONFIG.promptLang,
       hitTopK: Number.isFinite(raw.hitTopK) && raw.hitTopK > 0 ? Math.round(raw.hitTopK) : DEFAULT_CONFIG.hitTopK,
       titleMax: Number.isFinite(raw.titleMax) && raw.titleMax > 0 ? Math.round(raw.titleMax) : DEFAULT_CONFIG.titleMax,
       profileMax: Number.isFinite(raw.profileMax) && raw.profileMax >= 0 ? Math.round(raw.profileMax) : DEFAULT_CONFIG.profileMax,
       reflectTurns: Number.isFinite(raw.reflectTurns) && raw.reflectTurns > 0 ? Math.round(raw.reflectTurns) : DEFAULT_CONFIG.reflectTurns,
+      reflectSteps: Number.isFinite(raw.reflectSteps) && raw.reflectSteps > 0 ? Math.round(raw.reflectSteps) : DEFAULT_CONFIG.reflectSteps,
+      reflectMode: VALID_REFLECT_MODES.has(rawMode) ? rawMode : DEFAULT_CONFIG.reflectMode,
       rulesReviewDays: Number.isFinite(raw.rulesReviewDays) && raw.rulesReviewDays >= 0 ? Math.round(raw.rulesReviewDays) : DEFAULT_CONFIG.rulesReviewDays,
       hitStopwords: Array.isArray(raw.hitStopwords) ? raw.hitStopwords.filter((x) => typeof x === 'string' && x.trim()) : [],
       privacyEnabled: raw.privacyEnabled === true,
@@ -141,4 +148,16 @@ export function loadConfig(home = getHakimemHome()) {
   } catch {
     return { ...DEFAULT_CONFIG, hitStopwords: [] }
   }
+}
+
+/**
+ * 解析当前生效的反思模式（环境变量优先于 config.json）。
+ */
+export function resolveReflectMode(config, env = process.env) {
+  const disableFlag = String(env?.HAKIMEM_DISABLE_REFLECT ?? '').trim().toLowerCase()
+  if (disableFlag === '1' || disableFlag === 'true') return 'off'
+  const envMode = String(env?.HAKIMEM_REFLECT_MODE ?? '').trim().toLowerCase()
+  if (VALID_REFLECT_MODES.has(envMode)) return envMode
+  if (VALID_REFLECT_MODES.has(config?.reflectMode)) return config.reflectMode
+  return DEFAULT_CONFIG.reflectMode
 }

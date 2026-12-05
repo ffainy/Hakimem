@@ -11,7 +11,7 @@
 | 编号 | 决策主题 | 推荐方案（默认） | 备选方案 | 影响范围 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **D1** | **双库自动分流边界** | `soul`、`user` 恒存全局库；`fact`/`lesson`/`topic`/`rules` 若 `project` 为 `"全局"`/`"global"`/空串存全局库，带具体项目名存工作区库；`project` 恒存工作区库；工具额外提供可选 `scope: "auto" \| "workspace" \| "global"` 覆盖 | 全部默认存工作区库，仅 `soul`/`user` 存全局库 | `store.mjs`、`tools.mjs`、`rules/AGENTS.md` | **已确认（采用推荐方案）** |
-| **D2** | **反思触发机制**（因 AGY `PostToolUse` 不支持 `injectSteps`） | `PostToolUse` 按 `conversationId` 统计连续非 `memory_*` 工具步数，达到阈值（默认 `7`）时，在 `Stop` Hook（仅 `terminationReason="NO_TOOL_CALL"` 且非 `continuationActive`）返回 `{"decision":"continue","reason":"[hakimem-reflect] ..."}` 提醒反思 | 不做自动 `Stop` 续轮，仅在 `rules/AGENTS.md` 软性提示模型自觉反思 | `hooks.json`、`reflect.mjs`、`session.mjs` | **已确认（采用推荐方案）** |
+| **D2** | **反思触发机制**（因 AGY `PostToolUse` 不支持 `injectSteps`） | *(已修订，见 [INCIDENT-stop-hook-reflect.md](INCIDENT-stop-hook-reflect.md))* `PostToolUse` 过滤元工具并跨轮累计实质步数，`Stop` 直接放行 `{}` 并按 `reflectSteps`（15）/ `reflectTurns`（7）打标 `reflectPending`，于下一轮 `PreInvocation` 旁白注入反思提醒（默认 `reflectMode: "preinvocation"`，可选 `"stop"` / `"off"`） | 原版 `Stop` `decision:"continue"` 拦截续轮（因会导致 AGY 前端折叠长回复及 ACP/IM 回复污染，已降级为显式 opt-in） | `paths.mjs`、`hooks`、`reflect.mjs`、`session.mjs` | **已修订（迁移至 PreInvocation 延迟注入）** |
 | **D3** | **MCP 工具 Eager vs Lazy 策略** | 高频 5 个工具（`memory_remember`、`memory_search`、`memory_read`、`memory_update`、`memory_project`）设 `eager: true` 直调省步数；低频 3 个（`memory_find_similar`、`memory_dream`、`memory_status`）保持 Lazy | 全部 8 个都设 `eager: true`，或全部保持 Lazy | `mcp_config.json`、Token 上下文开销 | **已确认（采用推荐方案）** |
 | **D4** | **工作区目录归一化与懒创建** | 以 **Git Repo Root** 为工作区粒度（兼容 worktree，无 `.git` 时回退 `workspacePaths[0]`/`cwd`）；且仅在首次写入工作区记忆时才创建 `<gitRoot>/.hakimem/memory.db`，纯全局闲聊或只读不建空目录 | 严格按 `cwd` 分库，或 `SessionStart` 时立即建空 `.hakimem/memory.db` | `paths.mjs`、`db.mjs`、`trust.mjs` | **已确认（采用推荐方案）** |
 | **D5** | **工作区信任门授权方式** | `/hakimem-trust` 设 `disable-model-invocation: true`（仅用户手动斜杠触发或执行本地 CLI），未信任时**仅暂停工作区库**，全局库（`soul`/`user`/全局准则）保持可用 | 未信任时连同全局库一并暂停，或允许模型通过 MCP 工具直接授予信任 | `trust.mjs`、`skills/hakimem-trust` | **已确认（采用推荐方案）** |
@@ -112,7 +112,7 @@ flowchart LR
    - *规避*：Hook 命令统一采用 `node ./scripts/hook.mjs <event>`（依赖 `hooks.json` 自动以 `<plugin-root>` 为 `cwd` 的官方特性），避免路径空格与引号转义问题；脚本内显式指定 UTF-8 读写 `stdin`/`stdout`。
 2. **`PreInvocation` 多步工具循环上下文膨胀**：
    - *规避*：严格通过 `awaitingNewTurn` 状态位锁定仅在每轮用户新消息首次模型调用时触发命中，且 `seen.injected` 永久去重。
-3. **`Stop` Hook 反思造成死循环**：
-   - *规避*：强制校验 `terminationReason === 'NO_TOOL_CALL'` 且 `!continuationActive`，触发返回 `continue` 前立即重置 `consecutiveNonMemorySteps = 0`。
+3. **反思触发造成死循环或误吞回复**：
+   - *规避*：默认 `reflectMode: 'preinvocation'` 下 `Stop` 恒返回 `{}` 不再拦截；仅当显式开启 `'stop'` 模式时校验 `terminationReason === 'NO_TOOL_CALL'`、`fullyIdle` 与 `!continuationActive` 并由 `reflect.md` 强制要求完整复述前文，注入/触发前立即清零计数。
 4. **多窗口并发写入同一个 `global.db` 或 `memory.db` 锁冲突**：
    - *规避*：双库均开启 `WAL` + `busy_timeout = 5000` + `disk I/O|locked` 自动重连重放机制；会话账本按 `conversationId` 隔离存储。
