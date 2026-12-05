@@ -23,16 +23,14 @@ Antigravity（App / CLI / IDE）原生全局跨工作区记忆插件，灵感与
 # 校验插件清单与全部组件
 agy plugin validate --strict .
 
-# 安装到本地 Antigravity 全局插件目录
+# 外部用户安装到本地 Antigravity 全局插件目录
 agy plugin install .
-
-# 或在本地二次开发后同步运行时文件到真实插件目录
-# （注：Windows 下 Antigravity Language Server 会跳过 NTFS Junction，请勿用 mklink /J 挂载）
-npm run sync
 
 # 运行单元测试与集成测试
 npm test
 ```
+
+> **本地开发挂载方式**：推荐直接在 `~/.gemini/config/plugins.json` 中通过 `entries` + `include_only` 指向本仓库所在的父目录（例如 `G:/_dev` + `["Hakimem"]`）直挂源码，无需复制文件；Windows 下 Antigravity Language Server 会跳过 NTFS Junction，请勿使用 `mklink /J`。
 
 ## 反思配置与环境变量
 

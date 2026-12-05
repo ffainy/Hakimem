@@ -7,7 +7,7 @@
 ## 1. 项目定位与设计目标
 
 ### 1.1 核心目标
-1. **全局安装、全机生效**：插件安装于 `~/.gemini/config/plugins/hakimem/` 后，本机所有 Antigravity 工作区与无工作区会话自动挂载生效。
+1. **全局挂载、全机生效**：插件通过 `~/.gemini/config/plugins.json` 挂载或安装于 `~/.gemini/config/plugins/hakimem/` 后，本机所有 Antigravity 工作区与无工作区会话自动挂载生效。
 2. **双层记忆隔离**：
    - **工作区独立库**（`<gitRoot>/.hakimem/memory.db`）：按 Git 仓库根目录归一化隔离，存放项目专属记忆（`project`、项目专属 `fact`/`lesson`/`topic`/`rules`）。
    - **跨工作区全局库**（`~/.gemini/config/hakimem/global.db`）：存放跨仓库复用的个人记忆（`soul`、`user`、全局 `rules`、全局 `fact`/`lesson`/`topic`）。
@@ -72,7 +72,7 @@ flowchart TB
         MCP["MCP Client (stdio)"]
     end
 
-    subgraph Plugin["hakimem Plugin (~/.gemini/config/plugins/hakimem)"]
+    subgraph Plugin["hakimem Plugin (plugins.json 挂载 / ~/.gemini/config/plugins/hakimem)"]
         HookEntry["scripts/hook.mjs"]
         McpEntry["scripts/mcp-server.mjs"]
         CliScripts["scripts/trust-cli.mjs & migrate-cli.mjs"]
@@ -383,4 +383,4 @@ hakimem/
 ### 验证基线
 1. **单元与集成测试**：`node --test tests/*.test.mjs` 全部通过（覆盖 DB、分词/BM25、双库路由、信任门、Hook 黑盒与容错、MCP stdio 端到端、只读迁移）。
 2. **官方校验零错误零告警**：`agy plugin validate --strict .` 退出码 `0`。
-3. **本地真机双端实测**：通过 NTFS Junction / `agy plugin install` 挂载到 `~/.gemini/config/plugins/hakimem`，分别在 **Antigravity App** 与 **`agy` CLI** 验证首轮快照、次轮命中、≥7 步反思、`/dream`、`/hakimem-trust` 与 `/hakimem-migrate`。
+3. **本地真机双端实测**：通过 `~/.gemini/config/plugins.json` 挂载本地源码目录或 `agy plugin install .` 安装，分别在 **Antigravity App** 与 **`agy` CLI** 验证首轮快照、次轮命中、≥7 步反思、`/dream`、`/hakimem-trust` 与 `/hakimem-migrate`。

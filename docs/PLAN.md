@@ -101,7 +101,7 @@ flowchart LR
 - **验收标准**：
   1. `node --test tests/*.test.mjs` 100% 通过；
   2. `agy plugin validate --strict .` 退出码 `0`（0 error, 0 warning）；
-  3. 挂载至 `~/.gemini/config/plugins/hakimem`（`agy plugin install` 或 Windows NTFS Junction）后，`agy plugin list --json` 识别全部组件；
+  3. 通过 `~/.gemini/config/plugins.json` 挂载或 `agy plugin install .` 安装后，`agy plugin list --json` 识别全部组件；
   4. 在新开会话中实测：首轮记忆注入、MCP 写入/检索、≥7 步触发 `Stop` 反思、`/dream` 三轮整理、外部预置库触发信任门提示及 `/hakimem-trust` 解锁。
 
 ---

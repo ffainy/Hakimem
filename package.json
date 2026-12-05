@@ -9,7 +9,6 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "validate": "agy plugin validate --strict .",
-    "sync": "node scripts/sync-local.mjs"
+    "validate": "agy plugin validate --strict ."
   }
 }
