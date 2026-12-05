@@ -1,25 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <linearGradient id="hakimem-grad" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF8A3D" />
-      <stop offset="100%" stop-color="#E84A7F" />
+    <!-- 奶白小猫色 -->
+    <linearGradient id="b-cat" x1="128" y1="36" x2="128" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFBF5" />
+      <stop offset="100%" stop-color="#FFEAD6" />
     </linearGradient>
+    <!-- 甜橙三花耳斑 -->
+    <linearGradient id="b-patch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF9F68" />
+      <stop offset="100%" stop-color="#FF7D6B" />
+    </linearGradient>
+    <!-- 记忆水晶球渐变 -->
+    <radialGradient id="b-orb" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#E0F7FF" />
+      <stop offset="35%" stop-color="#8EC5FC" />
+      <stop offset="72%" stop-color="#7B61FF" />
+      <stop offset="100%" stop-color="#482994" />
+    </radialGradient>
+    <!-- 球内星云 -->
+    <linearGradient id="b-nebula" x1="78" y1="150" x2="178" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9CE3" stop-opacity="0.65" />
+      <stop offset="55%" stop-color="#7AF7FF" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#FFE680" stop-opacity="0.55" />
+    </linearGradient>
+    <radialGradient id="b-blush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF7AA2" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#FF7AA2" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="b-eye" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2B1D36" />
+      <stop offset="100%" stop-color="#5B3B8C" />
+    </linearGradient>
+    <filter id="b-glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
   </defs>
-  <!-- Cat head / memory core silhouette with ~10% safe padding -->
+
+  <!-- 周围微光星尘 -->
+  <path d="M40 74 L42.5 81 L49 83.5 L42.5 86 L40 93 L37.5 86 L31 83.5 L37.5 81 Z" fill="#FFE680" stroke="#3B2838" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M214 68 L216.5 74 L222 76 L216.5 78 L214 84 L211.5 78 L206 76 L211.5 74 Z" fill="#9EEBFF" stroke="#3B2838" stroke-width="1.8" stroke-linejoin="round" />
+  <circle cx="44" cy="186" r="4.5" fill="#C4B5FD" />
+  <circle cx="216" cy="178" r="4" fill="#FFD1E3" />
+
+  <!-- 小猫身体与头部（趴在记忆水晶球后面） -->
   <path
-    d="M26 52 L24 24 L46 38 C52 35.5 58 34 64 34 C70 34 76 35.5 82 38 L104 24 L102 52 C107 59 110 68 110 77 C110 97 90 112 64 112 C38 112 18 97 18 77 C18 68 21 59 26 52 Z"
-    fill="url(#hakimem-grad)"
-    stroke="#1E1E2E"
-    stroke-width="4"
+    d="M66 96 C58 64 60 40 73 36 C85 33 98 49 105 64 C112 61 120 60 128 60 C136 60 144 61 151 64 C158 49 171 33 183 36 C196 40 198 64 190 96 C200 109 204 126 198 144 C191 164 166 176 128 176 C90 176 65 164 58 144 C52 126 56 109 66 96 Z"
+    fill="url(#b-cat)"
+    stroke="#3B2838"
+    stroke-width="5"
     stroke-linejoin="round"
   />
-  <!-- Dual-layer memory rings / eyes -->
-  <circle cx="47" cy="70" r="8" fill="#FFFFFF" stroke="#1E1E2E" stroke-width="3" />
-  <circle cx="81" cy="70" r="8" fill="#FFFFFF" stroke="#1E1E2E" stroke-width="3" />
-  <circle cx="47" cy="70" r="3" fill="#1E1E2E" />
-  <circle cx="81" cy="70" r="3" fill="#1E1E2E" />
-  <!-- Neural spark / nose -->
-  <path d="M64 78 L69 84 L64 90 L59 84 Z" fill="#FFF3B0" stroke="#1E1E2E" stroke-width="2.5" stroke-linejoin="round" />
-  <!-- Top spark representing cross-workspace sync -->
-  <path d="M64 44 L67 52 L75 55 L67 58 L64 66 L61 58 L53 55 L61 52 Z" fill="#FFF3B0" />
+
+  <!-- 三花左耳小暖斑 -->
+  <path d="M68 88 C62 66 64 44 74 39 C83 36 93 48 100 63 C86 67 74 75 68 88 Z" fill="url(#b-patch)" opacity="0.88" />
+  <!-- 粉嫩右内耳 -->
+  <path d="M184 85 C189 67 188 49 181 45 C173 42 164 54 157 67 C167 71 176 77 184 85 Z" fill="#FFA6C1" />
+  <path d="M72 82 C68 67 69 52 75 49 C80 47 87 56 92 66 C84 70 78 76 72 82 Z" fill="#FFB8CE" />
+
+  <!-- 小猫表情（低眼位大萌眼 + 腮红 + 小猫嘴） -->
+  <ellipse cx="78" cy="126" rx="15" ry="9" fill="url(#b-blush)" />
+  <ellipse cx="178" cy="126" rx="15" ry="9" fill="url(#b-blush)" />
+
+  <ellipse cx="96" cy="108" rx="14" ry="15.5" fill="url(#b-eye)" />
+  <circle cx="91" cy="102" r="5.2" fill="#FFFFFF" />
+  <circle cx="101" cy="114" r="2.6" fill="#FFFFFF" />
+
+  <ellipse cx="160" cy="108" rx="14" ry="15.5" fill="url(#b-eye)" />
+  <circle cx="155" cy="102" r="5.2" fill="#FFFFFF" />
+  <circle cx="165" cy="114" r="2.6" fill="#FFFFFF" />
+
+  <path d="M124 119 C126 117 130 117 132 119 C133 121 130 123 128 123 C126 123 123 121 124 119 Z" fill="#FF7C9E" />
+  <path d="M117 127 C121 132 126 131 128 126 C130 131 135 132 139 127" stroke="#3B2838" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- 记忆水晶球（下方居中，发光星云 + 记忆星座连线） -->
+  <g filter="url(#b-glow)">
+    <circle cx="128" cy="184" r="52" fill="url(#b-orb)" stroke="#3B2838" stroke-width="5" />
+    <!-- 球内流光星云 -->
+    <path d="M86 189 C99 165 141 161 168 180 C155 202 107 212 86 189 Z" fill="url(#b-nebula)" />
+    <!-- 记忆星座连线 -->
+    <path d="M104 189 L120 172 L141 184 L154 167" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+    <circle cx="104" cy="189" r="3.6" fill="#FFF3B0" />
+    <circle cx="120" cy="172" r="4.2" fill="#FFFFFF" />
+    <circle cx="141" cy="184" r="3.6" fill="#A5F3FC" />
+    <circle cx="154" cy="167" r="4.5" fill="#FFF3B0" />
+    <!-- 球心灵魂小星火 -->
+    <path d="M128 184 L131 193 L140 196 L131 199 L128 208 L125 199 L116 196 L125 193 Z" fill="#FFF7BD" />
+    <!-- 水晶玻璃高光 -->
+    <path d="M92 164 C98 148 113 140 128 139" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round" opacity="0.72" />
+    <circle cx="141" cy="141" r="2.8" fill="#FFFFFF" opacity="0.75" />
+  </g>
+
+  <!-- 两只扒在水晶球上沿的肉嘟嘟小猫爪 -->
+  <g>
+    <ellipse cx="88" cy="150" rx="15.5" ry="12.5" transform="rotate(-14 88 150)" fill="#FFF8F0" stroke="#3B2838" stroke-width="4.5" />
+    <path d="M83 141 L85 147 M92 140 L92 146" stroke="#3B2838" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+    <ellipse cx="168" cy="150" rx="15.5" ry="12.5" transform="rotate(14 168 150)" fill="#FFF8F0" stroke="#3B2838" stroke-width="4.5" />
+    <path d="M164 140 L164 146 M173 141 L171 147" stroke="#3B2838" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+  </g>
 </svg>
