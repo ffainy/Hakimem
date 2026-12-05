@@ -7,6 +7,7 @@
 
 import { keywordHitScore } from './bm25.mjs'
 import {
+  formatLocalTime,
   isGlobalProject,
   isGlobalScope,
   PROJECT_SUBCATEGORIES,
@@ -25,7 +26,7 @@ function sortByUpdatedAt(list) {
 }
 
 function fmtProjectRow(r, lang = 'zh') {
-  const abs = new Date(r.updated_at).toISOString().slice(0, 16).replace('T', ' ')
+  const abs = formatLocalTime(r.updated_at)
   const scopeTag = r.scope === 'global' ? 'global | ' : r.scope === 'workspace' ? 'ws | ' : ''
   return `[${scopeTag}${projectLabel(r.project, lang)} : ${r.level}] [${r.id}] ${abs} [${relativeTime(r.updated_at, lang)}]\n${r.content}`
 }
@@ -243,7 +244,7 @@ export function buildTurnHitInjection(store, wsRoot, conversationId, userText) {
     const scopePrefix = r.scope === 'global' ? 'global | ' : 'ws | '
     const proj = projectLabel(r.project, lang)
     const time = r.updated_at
-      ? ` ${new Date(r.updated_at).toISOString().slice(0, 16).replace('T', ' ')} [${relativeTime(r.updated_at, lang)}]`
+      ? ` ${formatLocalTime(r.updated_at)} [${relativeTime(r.updated_at, lang)}]`
       : ''
     lines.push(`[${scopePrefix}${proj} : ${r.level}] [${r.id}]${time}`)
     lines.push(r.content)

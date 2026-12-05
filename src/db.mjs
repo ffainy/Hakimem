@@ -92,6 +92,13 @@ export function projectLabel(field, lang = 'zh') {
   return projectList(field, lang).join('/')
 }
 
+export function formatLocalTime(ms) {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function relativeTime(ms, lang = 'zh') {
   if (!ms) return keyedValue('labels', 'time.none', lang)
   const diff = Date.now() - ms

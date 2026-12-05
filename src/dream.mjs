@@ -2,14 +2,14 @@
  * /dream 三轮记忆整理（收集本会话范围 → 三轮指引 → 封存时间戳与备份）。
  */
 
-import { LEVELS, projectList } from './db.mjs'
+import { formatLocalTime, LEVELS, projectList } from './db.mjs'
 import { fillTemplate, keyedValue, resolveSlotText } from './prompts.mjs'
 import { readSeenSet, readSession, updateSession } from './session.mjs'
 
 const LEVEL_ORDER = { project: 0, topic: 1, fact: 2, lesson: 3, rules: 4, soul: 5, user: 6 }
 
 function formatTime(t) {
-  return new Date(t).toISOString().slice(0, 16).replace('T', ' ')
+  return formatLocalTime(t)
 }
 
 function groupByProject(rows, lang = 'zh') {

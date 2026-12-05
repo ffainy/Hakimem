@@ -19,6 +19,7 @@
 
 ## 二、常用记忆工具约定
 
+- Antigravity 中直调（eager）工具名为 `mcp_hakimem_memory_memory_remember` / `memory_search` / `memory_read` / `memory_update` / `memory_project`；延迟加载（lazy）工具 `memory_find_similar` / `memory_dream` / `memory_status` 通过 `call_mcp_tool`（`ServerName: "hakimem_memory"`）调用。
 - `memory_remember`：写新记忆（必填 `content`、`project`、`importance`，建议填 8–13 个 `keywords`；`soul`/`user`/全局信息 `project` 填 `"全局"`）。**用户介绍设计思路/框架/决策理由时，务必保留用户原话措辞。** 高度重复条目会自动去重合并。
 - `memory_search`：关键词检索（BM25 × 艾宾浩斯近期权重，默认联合双库搜 `fact,lesson,topic,rules`）。`query` 必填，不可空查。
 - `memory_project`：查看某项目的完整全景（`project` 参数必填）；处理具体项目任务前优先调用一次。
