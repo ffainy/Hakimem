@@ -138,12 +138,12 @@ function runEvent(eventHint) {
       )
       const snapshot = buildFirstTurnSnapshot(store, wsRoot, conversationId)
       if (!snapshot) return {}
+      // 注意：不可在 systemMessage 中附带非空 metadata，否则 AGY 宿主 ScrubInternalFields 会 Go panic 丢弃整条注入
       return {
         injectSteps: [
           {
             systemMessage: {
               systemMessage: snapshot.text,
-              metadata: { source: 'hakimem-session-start' },
             },
           },
         ],
@@ -187,12 +187,12 @@ function runEvent(eventHint) {
 
       const hitBlock = buildTurnHitInjection(store, wsRoot, conversationId, userText)
       if (!hitBlock) return {}
+      // 注意：不可在 systemMessage 中附带非空 metadata，否则 protojson 报类型错或 AGY 宿主 ScrubInternalFields 会 Go panic 丢弃整条注入
       return {
         injectSteps: [
           {
             systemMessage: {
               systemMessage: hitBlock.text,
-              metadata: { source: 'hakimem-keyword-hit', turnSeq: currentTurnSeq },
             },
           },
         ],

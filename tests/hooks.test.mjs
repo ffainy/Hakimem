@@ -53,6 +53,9 @@ test('Hooks lifecycle: SessionStart -> Turn1 skip -> 7x PostToolUse -> Stop refl
     // 1. SessionStart injects first-turn snapshot
     const s1 = runHook('SessionStart', { ...basePayload, hookEventName: 'SessionStart' }, home)
     assert.equal(s1.injectSteps.length, 1)
+    for (const step of s1.injectSteps) {
+      assert.deepEqual(Object.keys(step.systemMessage), ['systemMessage'])
+    }
     assert.match(s1.injectSteps[0].systemMessage.systemMessage, /长期记忆/)
     assert.match(s1.injectSteps[0].systemMessage.systemMessage, /Windows 平台/)
 
@@ -97,6 +100,9 @@ test('Hooks lifecycle: SessionStart -> Turn1 skip -> 7x PostToolUse -> Stop refl
       home,
     )
     assert.equal(p2.injectSteps.length, 1)
+    for (const step of p2.injectSteps) {
+      assert.deepEqual(Object.keys(step.systemMessage), ['systemMessage'])
+    }
     assert.match(p2.injectSteps[0].systemMessage.systemMessage, /Stop Hook/)
 
     const p2Repeat = runHook(
@@ -132,11 +138,13 @@ test('SessionStart shows external notice once for untrusted pre-existing .hakime
 
   try {
     const first = runHook('SessionStart', { conversationId: 'ext-c1', cwd: extWs, workspacePaths: [extWs] }, home)
+    assert.deepEqual(Object.keys(first.injectSteps[0].systemMessage), ['systemMessage'])
     assert.match(first.injectSteps[0].systemMessage.systemMessage, /外部记忆库安全提示/)
     assert.match(first.injectSteps[0].systemMessage.systemMessage, /全局个人偏好/)
     assert.doesNotMatch(first.injectSteps[0].systemMessage.systemMessage, /untrusted external fact/)
 
     const second = runHook('SessionStart', { conversationId: 'ext-c2', cwd: extWs, workspacePaths: [extWs] }, home)
+    assert.deepEqual(Object.keys(second.injectSteps[0].systemMessage), ['systemMessage'])
     assert.doesNotMatch(second.injectSteps[0].systemMessage.systemMessage, /外部记忆库安全提示/)
   } finally {
     rmSync(root, { recursive: true, force: true })
