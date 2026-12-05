@@ -1,0 +1,24 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "hakimem",
+  "displayName": "Hakimem",
+  "version": "0.1.0",
+  "description": "Antigravity 原生全局跨工作区记忆插件：双层 SQLite 隔离、七层记忆、首轮快照与关键词命中注入、自动反思提醒及三轮整理。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "查看当前工作区和全局记忆库状态",
+    "整理本会话记忆并总结项目进度（/dream）",
+    "检索最近关于架构设计与技术决策的记忆"
+  ],
+  "author": {
+    "name": "farfaraway"
+  },
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "sqlite",
+    "knowledge",
+    "context",
+    "hakimem"
+  ]
+}

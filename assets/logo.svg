@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="hakimem-grad" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8A3D" />
+      <stop offset="100%" stop-color="#E84A7F" />
+    </linearGradient>
+  </defs>
+  <!-- Cat head / memory core silhouette with ~10% safe padding -->
+  <path
+    d="M26 52 L24 24 L46 38 C52 35.5 58 34 64 34 C70 34 76 35.5 82 38 L104 24 L102 52 C107 59 110 68 110 77 C110 97 90 112 64 112 C38 112 18 97 18 77 C18 68 21 59 26 52 Z"
+    fill="url(#hakimem-grad)"
+    stroke="#1E1E2E"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+  <!-- Dual-layer memory rings / eyes -->
+  <circle cx="47" cy="70" r="8" fill="#FFFFFF" stroke="#1E1E2E" stroke-width="3" />
+  <circle cx="81" cy="70" r="8" fill="#FFFFFF" stroke="#1E1E2E" stroke-width="3" />
+  <circle cx="47" cy="70" r="3" fill="#1E1E2E" />
+  <circle cx="81" cy="70" r="3" fill="#1E1E2E" />
+  <!-- Neural spark / nose -->
+  <path d="M64 78 L69 84 L64 90 L59 84 Z" fill="#FFF3B0" stroke="#1E1E2E" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Top spark representing cross-workspace sync -->
+  <path d="M64 44 L67 52 L75 55 L67 58 L64 66 L61 58 L53 55 L61 52 Z" fill="#FFF3B0" />
+</svg>

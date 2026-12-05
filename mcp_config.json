@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "memory": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/scripts/mcp-server.mjs"],
+      "tools": {
+        "memory_remember": { "eager": true },
+        "memory_search": { "eager": true },
+        "memory_read": { "eager": true },
+        "memory_update": { "eager": true },
+        "memory_project": { "eager": true }
+      }
+    }
+  }
+}
