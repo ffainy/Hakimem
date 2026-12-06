@@ -9,8 +9,8 @@ Antigravity（App / CLI / IDE）原生全局跨工作区记忆插件。基于 **
   - **工作区独立库**（`<gitRoot>/.hakimem/memory.db`）：按 Git 仓库根目录隔离项目专属记忆，首次写入时懒创建。
 - **七层记忆模型**：`soul` / `user` / `project`（含 `overview`、`structure`、`decisions`、`quotes`、`ops`、`todo` 6 个子类）/ `rules` / `fact` / `lesson` / `topic`。
 - **自动记忆流（Lifecycle Hooks）**：
-  - `SessionStart`：会话首轮自动注入长期记忆快照与项目导引（不改写用户首条输入）。
-  - `PreInvocation`：次轮起根据用户消息按关键词召回 Top-2 相关记忆，按会话去重，避免上下文冗余堆积。
+  - `SessionStart`：会话首轮自动注入长期记忆快照与项目导引（含上次在本工作区或跨会话的互动时间），不改写用户首条输入。
+  - `PreInvocation`：次轮起根据用户消息按关键词召回 Top-2 相关记忆，按会话去重；仅当同会话静默超过阈值（默认 `120` 分钟）时才附带单行 `【时间感知】` 回归提示，平时连续对话零刷屏。
   - `PreToolUse` / `PostToolUse` / `Stop`：自动透传工作区上下文；过滤 UI/流程元工具后跨轮累计实质步数与无记忆轮次，达阈值后默认在 `Stop` 静默打标并于下一轮 `PreInvocation` 旁白提醒反思（不折叠正文、不污染回复）。
 - **零依赖即装即用**：纯 Node.js ESM + 内置 `node:sqlite`，无需 `npm install` 或原生编译。
 
@@ -58,7 +58,9 @@ npm test
   - `"off"`：关闭自动反思提醒。
 - `reflectTurns`（默认 `7`）：连续未调用记忆工具的用户轮次阈值。
 - `reflectSteps`（默认 `15`）：跨轮累计的实质非记忆工具步数阈值（自动过滤 `update_focus` / `update_steps` / `enter_plan_mode` / `exit_plan_mode` / `ask_question` 等 UI/流程元工具）。
-- **环境变量覆盖**：`HAKIMEM_DISABLE_REFLECT=1`（强制关闭）或 `HAKIMEM_REFLECT_MODE=preinvocation|stop|off`（优先级高于 `config.json`，适合 `agy acp` / CI 通道隔离）。
+- `idleGapMinutes`（默认 `120`）：同会话内触发 `【时间感知】` 长静默回归提示的分钟阈值，设为 `0` 可关闭。
+- `sessionGapNotice`（默认 `true`）：是否在 `SessionStart` 记忆导引中附带上次在本工作区/跨会话互动时间。
+- **环境变量覆盖**：`HAKIMEM_DISABLE_REFLECT=1`（强制关闭反思）、`HAKIMEM_REFLECT_MODE=preinvocation|stop|off`（优先级高于 `config.json`，适合 `agy acp` / CI 通道隔离）、`HAKIMEM_DISABLE_TIME_SENSE=1`（强制关闭时间感知提示）。
 
 ## Credits
 

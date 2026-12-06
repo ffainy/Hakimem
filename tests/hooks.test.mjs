@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MemoryDb } from '../src/db.mjs'
@@ -13,6 +13,8 @@ function runHook(event, payload, home, extraEnv = {}) {
   const env = { ...process.env }
   delete env.HAKIMEM_DISABLE_REFLECT
   delete env.HAKIMEM_REFLECT_MODE
+  delete env.HAKIMEM_NOW_MS
+  delete env.HAKIMEM_DISABLE_TIME_SENSE
   Object.assign(env, { HAKIMEM_HOME: home }, extraEnv)
 
   const res = spawnSync(process.execPath, [join(PLUGIN_ROOT, 'scripts', 'hook.mjs'), event], {
@@ -340,6 +342,217 @@ test('SessionStart shows external notice once for untrusted pre-existing .hakime
     const second = runHook('SessionStart', { conversationId: 'ext-c2', cwd: extWs, workspacePaths: [extWs] }, home)
     assert.deepEqual(Object.keys(second.injectSteps[0].systemMessage), ['systemMessage'])
     assert.doesNotMatch(second.injectSteps[0].systemMessage.systemMessage, /外部记忆库安全提示/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('In-session idle return notice triggers only past idleGapMinutes, tracks PostToolUse, deduplicates, and tolerates clock rollback', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-time-idle-'))
+  const home = join(root, 'home')
+  const ws = join(root, 'repo')
+  mkdirSync(join(ws, '.git'), { recursive: true })
+  const convId = 'conv-time-idle-1'
+  const basePayload = { conversationId: convId, cwd: ws, workspacePaths: [ws] }
+
+  const MIN = 60_000
+  const t0 = new Date('2026-12-01T10:00:00').getTime()
+
+  try {
+    runHook('SessionStart', { ...basePayload, hookEventName: 'SessionStart' }, home, { HAKIMEM_NOW_MS: String(t0) })
+    const p1 = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '第一轮问题' },
+      home,
+      { HAKIMEM_NOW_MS: String(t0 + 10_000) },
+    )
+    assert.deepEqual(p1, {})
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 20_000),
+    })
+
+    // 30 minutes later: below 120m threshold -> silent
+    const p2 = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '三十分钟后继续' },
+      home,
+      { HAKIMEM_NOW_MS: String(t0 + 20_000 + 30 * MIN) },
+    )
+    assert.deepEqual(p2, {})
+    const stop2At = t0 + 20_000 + 31 * MIN
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(stop2At),
+    })
+
+    // 3 hours 15 minutes later: triggers single-line idle notice with idle span & conversation age
+    const tReturn = stop2At + (3 * 60 + 15) * MIN
+    const p3 = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '三个多小时后回来了' },
+      home,
+      { HAKIMEM_NOW_MS: String(tReturn) },
+    )
+    assert.equal(p3.injectSteps.length, 1)
+    assert.deepEqual(Object.keys(p3.injectSteps[0].systemMessage), ['systemMessage'])
+    const msg = p3.injectSteps[0].systemMessage.systemMessage
+    assert.match(msg, /^【时间感知】/)
+    assert.match(msg, /3 小时 15 分钟/)
+    assert.match(msg, /本会话已持续 3 小时 46 分钟/)
+
+    // Same-turn repeat PreInvocation does not re-inject
+    const p3Repeat = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '三个多小时后回来了' },
+      home,
+      { HAKIMEM_NOW_MS: String(tReturn + 1000) },
+    )
+    assert.deepEqual(p3Repeat, {})
+
+    // PostToolUse keeps advancing lastActivityAt, preventing false idle trigger
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(tReturn + 5_000),
+    })
+    runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '开始干活' },
+      home,
+      { HAKIMEM_NOW_MS: String(tReturn + 10_000) },
+    )
+    runHook(
+      'PostToolUse',
+      { ...basePayload, hookEventName: 'PostToolUse', toolCall: { id: 'tool1', name: 'read_file', args: {} } },
+      home,
+      { HAKIMEM_NOW_MS: String(tReturn + 100 * MIN) },
+    )
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(tReturn + 100 * MIN + 5_000),
+    })
+    const p5 = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '工具刚跑完半小时' },
+      home,
+      { HAKIMEM_NOW_MS: String(tReturn + 130 * MIN) },
+    )
+    assert.deepEqual(p5, {})
+
+    // Clock rollback fails silently without error or injection
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(tReturn + 131 * MIN),
+    })
+    const pRollback = runHook(
+      'PreInvocation',
+      { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: '时钟倒拨测试' },
+      home,
+      { HAKIMEM_NOW_MS: String(t0) },
+    )
+    assert.deepEqual(pRollback, {})
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('Cross-session last activity appears in SessionStart for workspace and falls back to global without touching clean workspaces', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-time-cross-'))
+  const home = join(root, 'home')
+  const ws1 = join(root, 'repo-one')
+  const ws2 = join(root, 'repo-two')
+  mkdirSync(join(ws1, '.git'), { recursive: true })
+  mkdirSync(join(ws2, '.git'), { recursive: true })
+
+  const t0 = new Date('2026-12-01T14:00:00').getTime()
+  const tTwoDays = t0 + 10_000 + 2 * 86_400_000
+
+  try {
+    // Session A interacts in ws1
+    runHook('SessionStart', { conversationId: 'conv-a', cwd: ws1, workspacePaths: [ws1] }, home, {
+      HAKIMEM_NOW_MS: String(t0),
+    })
+    runHook(
+      'PreInvocation',
+      { conversationId: 'conv-a', cwd: ws1, workspacePaths: [ws1], lastUserInput: 'hello ws1' },
+      home,
+      { HAKIMEM_NOW_MS: String(t0 + 5_000) },
+    )
+    runHook('Stop', { conversationId: 'conv-a', cwd: ws1, workspacePaths: [ws1], terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 10_000),
+    })
+
+    // 2 days later, Session B opens in ws1 -> workspace-specific last activity
+    const sB = runHook('SessionStart', { conversationId: 'conv-b', cwd: ws1, workspacePaths: [ws1] }, home, {
+      HAKIMEM_NOW_MS: String(tTwoDays),
+    })
+    assert.equal(sB.injectSteps.length, 1)
+    assert.match(sB.injectSteps[0].systemMessage.systemMessage, /上次在本工作区互动：2026-12-01 14:00（2 天前）/)
+
+    // 2 days later, Session C opens in clean ws2 -> global fallback and no .hakimem created in ws2
+    const sC = runHook('SessionStart', { conversationId: 'conv-c', cwd: ws2, workspacePaths: [ws2] }, home, {
+      HAKIMEM_NOW_MS: String(tTwoDays),
+    })
+    assert.equal(sC.injectSteps.length, 1)
+    assert.match(sC.injectSteps[0].systemMessage.systemMessage, /上次跨会话互动：2026-12-01 14:00（2 天前）/)
+    assert.equal(existsSync(join(ws1, '.hakimem')), false)
+    assert.equal(existsSync(join(ws2, '.hakimem')), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('Config switches (idleGapMinutes: 0, sessionGapNotice: false) and HAKIMEM_DISABLE_TIME_SENSE=1 disable time notices', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-time-cfg-'))
+  const home = join(root, 'home')
+  const ws = join(root, 'repo')
+  mkdirSync(join(ws, '.git'), { recursive: true })
+  mkdirSync(home, { recursive: true })
+
+  const t0 = new Date('2026-12-01T09:00:00').getTime()
+  const HOUR = 3_600_000
+
+  try {
+    // Seed prior global/workspace activity
+    runHook('SessionStart', { conversationId: 'seed', cwd: ws, workspacePaths: [ws] }, home, {
+      HAKIMEM_NOW_MS: String(t0),
+    })
+    runHook('PreInvocation', { conversationId: 'seed', cwd: ws, workspacePaths: [ws], lastUserInput: 'hi' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 1000),
+    })
+
+    // 1. idleGapMinutes: 0 + sessionGapNotice: false
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ idleGapMinutes: 0, sessionGapNotice: false }), 'utf8')
+    const s1 = runHook('SessionStart', { conversationId: 'c-cfg', cwd: ws, workspacePaths: [ws] }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 2 * HOUR),
+    })
+    assert.doesNotMatch(s1.injectSteps[0].systemMessage.systemMessage, /上次在本工作区互动|上次跨会话互动/)
+    runHook('PreInvocation', { conversationId: 'c-cfg', cwd: ws, workspacePaths: [ws], lastUserInput: 't1' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 2 * HOUR + 1000),
+    })
+    runHook('Stop', { conversationId: 'c-cfg', cwd: ws, workspacePaths: [ws], terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 2 * HOUR + 2000),
+    })
+    const p2 = runHook('PreInvocation', { conversationId: 'c-cfg', cwd: ws, workspacePaths: [ws], lastUserInput: 't2' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 7 * HOUR),
+    })
+    assert.deepEqual(p2, {})
+
+    // 2. HAKIMEM_DISABLE_TIME_SENSE=1 overrides enabled config
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ idleGapMinutes: 60, sessionGapNotice: true }), 'utf8')
+    const s2 = runHook('SessionStart', { conversationId: 'c-env', cwd: ws, workspacePaths: [ws] }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 10 * HOUR),
+      HAKIMEM_DISABLE_TIME_SENSE: '1',
+    })
+    assert.doesNotMatch(s2.injectSteps[0].systemMessage.systemMessage, /上次在本工作区互动|上次跨会话互动/)
+    runHook('PreInvocation', { conversationId: 'c-env', cwd: ws, workspacePaths: [ws], lastUserInput: 'e1' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 10 * HOUR + 1000),
+      HAKIMEM_DISABLE_TIME_SENSE: '1',
+    })
+    runHook('Stop', { conversationId: 'c-env', cwd: ws, workspacePaths: [ws], terminationReason: 'NO_TOOL_CALL' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 10 * HOUR + 2000),
+      HAKIMEM_DISABLE_TIME_SENSE: '1',
+    })
+    const pEnv2 = runHook('PreInvocation', { conversationId: 'c-env', cwd: ws, workspacePaths: [ws], lastUserInput: 'e2' }, home, {
+      HAKIMEM_NOW_MS: String(t0 + 15 * HOUR),
+      HAKIMEM_DISABLE_TIME_SENSE: '1',
+    })
+    assert.deepEqual(pEnv2, {})
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

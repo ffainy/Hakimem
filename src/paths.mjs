@@ -24,6 +24,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   hitStopwords: [],
   privacyEnabled: false,
   backupEnabled: true,
+  idleGapMinutes: 120,
+  sessionGapNotice: true,
 })
 
 /**
@@ -144,6 +146,11 @@ export function loadConfig(home = getHakimemHome()) {
       hitStopwords: Array.isArray(raw.hitStopwords) ? raw.hitStopwords.filter((x) => typeof x === 'string' && x.trim()) : [],
       privacyEnabled: raw.privacyEnabled === true,
       backupEnabled: raw.backupEnabled !== false,
+      idleGapMinutes:
+        Number.isFinite(raw.idleGapMinutes) && raw.idleGapMinutes >= 0
+          ? Math.round(raw.idleGapMinutes)
+          : DEFAULT_CONFIG.idleGapMinutes,
+      sessionGapNotice: raw.sessionGapNotice !== false,
     }
   } catch {
     return { ...DEFAULT_CONFIG, hitStopwords: [] }

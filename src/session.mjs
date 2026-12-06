@@ -6,13 +6,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWriteFile, getHakimemHome, runtimeDir, sessionsDir } from './paths.mjs'
+import { atomicWriteFile, getHakimemHome, normalizePathKey, runtimeDir, sessionsDir } from './paths.mjs'
 import { isGlobalProject } from './db.mjs'
 
 export const MAX_REINJECT_PROJECTS = 8
 export const MAX_REINJECT_WRITTEN = 20
 const CALL_CONTEXT_TTL_MS = 15_000
 const CALL_CONTEXT_MAX = 32
+const ACTIVITY_WORKSPACE_MAX = 64
 
 export function safeSessionFilename(conversationId) {
   const id = typeof conversationId === 'string' && conversationId.trim() ? conversationId.trim() : 'default'
@@ -42,7 +43,15 @@ function defaultSessionState() {
     reflectPending: false,
     reflectedTurnSeq: 0,
     dreamPreparedT: null,
+    sessionStartedAt: null,
+    firstUserAt: null,
+    lastUserAt: null,
+    lastActivityAt: null,
   }
+}
+
+function positiveFiniteOrNull(v) {
+  return Number.isFinite(v) && Number(v) > 0 ? Number(v) : null
 }
 
 export function readSession(conversationId, home = getHakimemHome()) {
@@ -70,6 +79,10 @@ export function readSession(conversationId, home = getHakimemHome()) {
       reflectPending: raw.reflectPending === true,
       reflectedTurnSeq: Number.isFinite(raw.reflectedTurnSeq) ? Number(raw.reflectedTurnSeq) : 0,
       dreamPreparedT: Number.isFinite(raw.dreamPreparedT) ? Number(raw.dreamPreparedT) : null,
+      sessionStartedAt: positiveFiniteOrNull(raw.sessionStartedAt),
+      firstUserAt: positiveFiniteOrNull(raw.firstUserAt),
+      lastUserAt: positiveFiniteOrNull(raw.lastUserAt),
+      lastActivityAt: positiveFiniteOrNull(raw.lastActivityAt),
     }
   } catch {
     return base
@@ -252,4 +265,65 @@ export function readLatestContext(home = getHakimemHome()) {
   } catch {
     return null
   }
+}
+
+// ── 跨会话活动账本（runtime/activity.json）───────────────────────────────────
+
+function activityFile(home = getHakimemHome()) {
+  return join(runtimeDir(home), 'activity.json')
+}
+
+function readActivityRaw(home = getHakimemHome()) {
+  const file = activityFile(home)
+  if (!existsSync(file)) return { global: null, workspaces: {} }
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8'))
+    if (!raw || typeof raw !== 'object') return { global: null, workspaces: {} }
+    return {
+      global: raw.global && typeof raw.global === 'object' ? raw.global : null,
+      workspaces:
+        raw.workspaces && typeof raw.workspaces === 'object' && !Array.isArray(raw.workspaces)
+          ? { ...raw.workspaces }
+          : {},
+    }
+  } catch {
+    return { global: null, workspaces: {} }
+  }
+}
+
+export function recordActivity(home, { conversationId, wsRoot = null, now = Date.now() }) {
+  const data = readActivityRaw(home)
+  const entry = { ts: now, conversationId }
+  data.global = entry
+  if (typeof wsRoot === 'string' && wsRoot.trim()) {
+    data.workspaces[normalizePathKey(wsRoot)] = entry
+    const entries = Object.entries(data.workspaces)
+    if (entries.length > ACTIVITY_WORKSPACE_MAX) {
+      entries.sort((a, b) => (Number(b[1]?.ts) || 0) - (Number(a[1]?.ts) || 0))
+      data.workspaces = Object.fromEntries(entries.slice(0, ACTIVITY_WORKSPACE_MAX))
+    }
+  }
+  atomicWriteFile(activityFile(home), JSON.stringify(data, null, 2))
+}
+
+export function readLastActivity(home, { wsRoot = null, excludeConversationId = null, now = Date.now() } = {}) {
+  const data = readActivityRaw(home)
+  const isValid = (entry) =>
+    entry &&
+    typeof entry === 'object' &&
+    Number.isFinite(entry.ts) &&
+    entry.ts > 0 &&
+    entry.ts <= now &&
+    (!excludeConversationId || entry.conversationId !== excludeConversationId)
+
+  if (typeof wsRoot === 'string' && wsRoot.trim()) {
+    const wsEntry = data.workspaces[normalizePathKey(wsRoot)]
+    if (isValid(wsEntry)) {
+      return { scope: 'workspace', ts: wsEntry.ts, conversationId: wsEntry.conversationId ?? null }
+    }
+  }
+  if (isValid(data.global)) {
+    return { scope: 'global', ts: data.global.ts, conversationId: data.global.conversationId ?? null }
+  }
+  return null
 }

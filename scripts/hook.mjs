@@ -6,7 +6,7 @@
 
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildFirstTurnSnapshot, buildTurnHitInjection } from '../src/inject.mjs'
+import { buildFirstTurnSnapshot, buildIdleReturnNotice, buildTurnHitInjection } from '../src/inject.mjs'
 import { getHakimemHome, logsDir, resolveReflectMode, resolveWorkspaceRoot } from '../src/paths.mjs'
 import {
   buildReflectPrompt,
@@ -15,12 +15,14 @@ import {
   shouldScheduleReflect,
 } from '../src/reflect.mjs'
 import {
+  recordActivity,
   recordLatestContext,
   recordPreToolContext,
   sha256Text,
   updateSession,
 } from '../src/session.mjs'
 import { HakimemStore } from '../src/store.mjs'
+import { nowMs } from '../src/time.mjs'
 
 const TOOL_NAMES = [
   'memory_remember',
@@ -73,6 +75,7 @@ function extractMcpToolAndArgs(toolCall) {
 }
 
 function runEvent(eventHint) {
+  const now = nowMs()
   const rawStdin = readFileSync(0, 'utf8')
   const payload = rawStdin.trim() ? JSON.parse(rawStdin) : {}
   const event = String(payload.hookEventName || eventHint || '')
@@ -110,6 +113,7 @@ function runEvent(eventHint) {
       conversationId,
       (s) => {
         s.lastToolName = toolName
+        s.lastActivityAt = now
         if (isMemoryToolCall(toolName, toolArgs)) {
           s.consecutiveNonMemorySteps = 0
           s.consecutiveNonMemoryTurns = 0
@@ -147,10 +151,14 @@ function runEvent(eventHint) {
           s.turnUsedMemory = false
           s.reflectPending = false
           s.reflectedTurnSeq = 0
+          s.sessionStartedAt = now
+          s.firstUserAt = null
+          s.lastUserAt = null
+          s.lastActivityAt = now
         },
         home,
       )
-      const snapshot = buildFirstTurnSnapshot(store, wsRoot, conversationId)
+      const snapshot = buildFirstTurnSnapshot(store, wsRoot, conversationId, { now })
       if (!snapshot) return {}
       // 注意：不可在 systemMessage 中附带非空 metadata，否则 AGY 宿主 ScrubInternalFields 会 Go panic 丢弃整条注入
       return {
@@ -178,9 +186,12 @@ function runEvent(eventHint) {
       let isNewUserTurn = false
       let currentTurnSeq = 0
       let shouldInjectReflect = false
+      let prevLastActivityAt = null
+      let startedAt = null
       updateSession(
         conversationId,
         (s) => {
+          prevLastActivityAt = s.lastActivityAt
           const promptChanged = Boolean(userHash && s.lastUserInputHash && userHash !== s.lastUserInputHash)
           if (s.awaitingNewTurn || promptChanged) {
             // 兜底：若上一轮未正常触发 Stop（如中断），在跨入新轮次时补记轮次与待反思标记
@@ -202,6 +213,10 @@ function runEvent(eventHint) {
             s.lastToolWasMemory = false
             s.lastToolName = null
             if (userHash) s.lastUserInputHash = userHash
+            if (!s.sessionStartedAt) s.sessionStartedAt = now
+            if (!s.firstUserAt) s.firstUserAt = now
+            s.lastUserAt = now
+            startedAt = s.firstUserAt ?? s.sessionStartedAt
 
             if (reflectMode === 'preinvocation' && s.turnSeq >= 2 && s.reflectPending) {
               shouldInjectReflect = true
@@ -213,21 +228,27 @@ function runEvent(eventHint) {
               s.reflectPending = false
             }
           }
+          s.lastActivityAt = now
           currentTurnSeq = s.turnSeq
         },
         home,
       )
+
+      if (isNewUserTurn) {
+        recordActivity(home, { conversationId, wsRoot, now })
+      }
 
       // Turn 1 不跑关键词命中与延迟反思注入（对齐首轮只注入长期记忆快照）
       if (!isNewUserTurn || currentTurnSeq <= 1) {
         return {}
       }
 
+      const idleNotice = buildIdleReturnNotice(store, { prevLastActivityAt, startedAt, now })
       const hitBlock = userText.trim() ? buildTurnHitInjection(store, wsRoot, conversationId, userText) : null
       const reflectText = shouldInjectReflect
         ? buildReflectPrompt(store, wsRoot, { mode: 'preinvocation' })
         : null
-      const combined = [hitBlock?.text, reflectText].filter(Boolean).join('\n\n---\n\n')
+      const combined = [idleNotice, hitBlock?.text, reflectText].filter(Boolean).join('\n\n---\n\n')
       if (!combined) return {}
       // 注意：不可在 systemMessage 中附带非空 metadata，否则 protojson 报类型错或 AGY 宿主 ScrubInternalFields 会 Go panic 丢弃整条注入
       return {
@@ -284,9 +305,11 @@ function runEvent(eventHint) {
             s.lastToolName = null
             s.lastToolWasMemory = false
           }
+          s.lastActivityAt = now
         },
         home,
       )
+      recordActivity(home, { conversationId, wsRoot, now })
 
       if (shouldReflectStop) {
         return {

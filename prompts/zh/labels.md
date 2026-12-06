@@ -48,3 +48,14 @@
 - remember.error.keywords: memory_remember: keywords 参数必填——请总结 8-13 个内容关键词供检索（不要用项目名当关键词），请补充后重试
 - remember.error.keywordsEmpty: memory_remember: keywords 参数收到了、但解析不出任何关键词（收到 {received}）——请传字符串数组，或逗号分隔的关键词文本，重试即可
 - remember.error.importance: memory_remember: importance 参数必填——请评估重要性：4=致命红线/健康安全，3=用户强调/全局适用，2=用户决策抽象总结，1=琐碎，请补充后重试
+- inject.lastWorkspaceActivity: 上次在本工作区互动：{time}（{ago}）
+- inject.lastGlobalActivity: 上次跨会话互动：{time}（{ago}）
+- inject.idleNotice: 【时间感知】距本会话上次活动已过去 {idle}（上次活动：{lastTime}；本会话已持续 {age}）。
+- inject.idleNoticeNoAge: 【时间感知】距本会话上次活动已过去 {idle}（上次活动：{lastTime}）。
+- time.ago: {span}前
+- time.span.daysHours: {d} 天 {h} 小时
+- time.span.days: {d} 天
+- time.span.hoursMinutes: {h} 小时 {m} 分钟
+- time.span.hours: {h} 小时
+- time.span.minutes: {m} 分钟
+- time.span.lessThanMinute: 不足 1 分钟

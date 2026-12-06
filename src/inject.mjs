@@ -18,7 +18,14 @@ import {
 } from './db.mjs'
 import { workspaceDbPath } from './paths.mjs'
 import { fillTemplate, keyedValue, resolveSlotText } from './prompts.mjs'
-import { markInjected, readSession } from './session.mjs'
+import { markInjected, readLastActivity, readSession } from './session.mjs'
+import {
+  formatAgoSpan,
+  formatDurationSpan,
+  formatMomentCompact,
+  isTimeSenseDisabled,
+  nowMs,
+} from './time.mjs'
 import { hasExternalNoticeShown, markExternalNoticeShown } from './trust.mjs'
 
 function sortByUpdatedAt(list) {
@@ -104,7 +111,7 @@ export function buildProjectSectionText(store, wsRoot, project) {
 /**
  * 构造首轮长期记忆快照（SessionStart 注入，不改写用户首条 prompt）。
  */
-export function buildFirstTurnSnapshot(store, wsRoot, conversationId) {
+export function buildFirstTurnSnapshot(store, wsRoot, conversationId, { now = nowMs() } = {}) {
   const lang = store.config.promptLang
   const lbl = (key, params) => fillTemplate(keyedValue('labels', key, lang), params)
   const injectedIds = []
@@ -143,7 +150,11 @@ export function buildFirstTurnSnapshot(store, wsRoot, conversationId) {
   const projNames = store.listProjectNames(wsRoot)
   const max = store.config.titleMax
   const trunc = (list) => list.map((n) => (n.length > max ? `${n.slice(0, max)}…` : n))
-  if (projNames.all.length > 0 || wsRoot) {
+  const lastActivity =
+    !isTimeSenseDisabled() && store.config.sessionGapNotice !== false
+      ? readLastActivity(store.home, { wsRoot, excludeConversationId: conversationId, now })
+      : null
+  if (projNames.all.length > 0 || wsRoot || lastActivity) {
     lines.push(lbl('inject.sectionFormat', { label: lbl('inject.guide') }))
     lines.push(lbl('inject.guideSearchLine'))
     lines.push(lbl('inject.guideProjectLine'))
@@ -155,6 +166,16 @@ export function buildFirstTurnSnapshot(store, wsRoot, conversationId) {
     }
     if (wsRoot) {
       lines.push(`当前工作区根路径：${wsRoot}`)
+    }
+    if (lastActivity) {
+      const key =
+        lastActivity.scope === 'workspace' ? 'inject.lastWorkspaceActivity' : 'inject.lastGlobalActivity'
+      lines.push(
+        lbl(key, {
+          time: formatLocalTime(lastActivity.ts),
+          ago: formatAgoSpan(lastActivity.ts, now, lang),
+        }),
+      )
     }
     lines.push('')
   }
@@ -261,4 +282,33 @@ export function buildTurnHitInjection(store, wsRoot, conversationId, userText) {
   }
 
   return { text: lines.join('\n').trimEnd(), injectedIds: ids }
+}
+
+/**
+ * 同会话内静默超过阈值（idleGapMinutes）时生成单行回归提示，未达阈值返回 null。
+ */
+export function buildIdleReturnNotice(store, { prevLastActivityAt, startedAt = null, now = nowMs() } = {}) {
+  if (isTimeSenseDisabled()) return null
+  const gapMinutes = store.config.idleGapMinutes
+  if (!(gapMinutes > 0)) return null
+  if (!Number.isFinite(prevLastActivityAt) || prevLastActivityAt <= 0) return null
+
+  const idleMs = now - prevLastActivityAt
+  if (idleMs < gapMinutes * 60_000) return null
+
+  const lang = store.config.promptLang
+  const idle = formatDurationSpan(idleMs, lang)
+  const lastTime = formatMomentCompact(prevLastActivityAt, now)
+
+  if (Number.isFinite(startedAt) && startedAt > 0 && now >= startedAt) {
+    return fillTemplate(keyedValue('labels', 'inject.idleNotice', lang), {
+      idle,
+      lastTime,
+      age: formatDurationSpan(now - startedAt, lang),
+    })
+  }
+  return fillTemplate(keyedValue('labels', 'inject.idleNoticeNoAge', lang), {
+    idle,
+    lastTime,
+  })
 }
