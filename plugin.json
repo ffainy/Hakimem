@@ -11,8 +11,11 @@
     "检索最近关于架构设计与技术决策的记忆"
   ],
   "author": {
-    "name": "farfaraway"
+    "name": "farfaraway",
+    "url": "https://github.com/ffainy"
   },
+  "homepage": "https://github.com/ffainy/Hakimem",
+  "repository": "https://github.com/ffainy/Hakimem",
   "license": "MIT",
   "keywords": [
     "memory",

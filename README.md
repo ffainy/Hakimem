@@ -1,5 +1,7 @@
 # Hakimem 🐱🧠
 
+**简体中文** · [English](./README.en.md)
+
 Antigravity（App / CLI / IDE）原生全局跨工作区记忆插件。基于 **Node.js ≥ 25 内置 `node:sqlite`** 实现，零外部依赖、零原生模块编译，通过双层 SQLite 隔离为不同工作区与跨会话对话提供长期记忆能力。
 
 ## 核心特性
