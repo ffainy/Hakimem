@@ -1,68 +1,54 @@
-# Hakimem 🐱🧠
+<div align="center">
+  <img src="./assets/logo.svg" alt="Hakimem Logo" width="112" height="112" />
+  <h1>Hakimem</h1>
+  <p><em>Keep the shared context, hard-won lessons, and project threads so every new chat picks up naturally.</em></p>
+  <p><a href="./README.md">简体中文</a> · <strong>English</strong></p>
+</div>
 
-[简体中文](./README.md) · **English**
+Opening a fresh chat or switching over to another repository loses its charm fast when you have to repeat your habits, hard rules, and project backstory all over again. **Hakimem** (`Haki` + `mem`) quietly catches what ought to stay remembered: cross-workspace preferences live in your global store, while architecture decisions and open threads stay tucked inside each project's own database. In everyday conversation, only the matching fragments surface when the topic calls for them, and after a long pause away it offers just a single quiet reminder of when you last worked together — never stealing focus or flooding the prompt; whenever things pile up, `/dream` tidies the slate and snapshots a clean backup.
 
-Native global cross-workspace memory plugin for Antigravity (App / CLI / IDE). Built on **Node.js ≥ 25 native `node:sqlite`** with zero external dependencies and zero native module compilation, providing persistent dual-layer SQLite memory across workspaces and sessions.
+---
 
-## Core Features
+## What It Brings
 
-- **Dual-Layer SQLite Isolation**:
-  - **Global Database** (`~/.gemini/config/hakimem/global.db`): Stores `soul`, `user`, and global `rules` / `fact` / `lesson` / `topic` entries.
-  - **Workspace Database** (`<gitRoot>/.hakimem/memory.db`): Isolates project-specific memories per Git repository root, created lazily on first write.
-- **Seven-Layer Memory Model**: `soul`, `user`, `project` (with 6 subcategories: `overview`, `structure`, `decisions`, `quotes`, `ops`, `todo`), `rules`, `fact`, `lesson`, and `topic`.
-- **Automated Memory Flow (Lifecycle Hooks)**:
-  - `SessionStart`: Automatically injects the long-term memory snapshot and project guide on the first turn (including last interaction time in this workspace or across sessions) without rewriting the user's opening prompt.
-  - `PreInvocation`: Starting from Turn 2, recalls Top-2 relevant memories by keyword with per-session deduplication; attaches a single-line `[Time Sense]` return notice only when in-session idle time exceeds the threshold (default `120` minutes), keeping active chats noise-free.
-  - `PreToolUse` / `PostToolUse` / `Stop`: Propagates workspace context automatically; filters UI/flow meta-tools and accumulates substantive steps and memory-less turns across turns, silently marking at `Stop` when thresholds are reached and prompting reflection on the next `PreInvocation` without collapsing or polluting responses.
-- **Zero-Dependency Ready**: Pure Node.js ESM + built-in `node:sqlite` — no `npm install` or native compilation required.
+- **Dual-Layer SQLite Isolation**: Global traits and universal rules live in `~/.gemini/config/hakimem/global.db`, while project-specific context is lazily created per Git root at `<gitRoot>/.hakimem/memory.db` — zero cross-project bleed, full reuse of global experience.
+- **Automatic Injection & Keyword Recall**: `SessionStart` seeds Turn 1 with your long-term snapshot and workspace guide without touching your opening prompt; from Turn 2 onward, `PreInvocation` recalls Top-2 relevant entries via BM25 + recency decay with per-session deduplication.
+- **Zero-Noise Time Sense**: Surfaces a one-line timestamp hint only at session start or after an in-session idle gap past `idleGapMinutes` (default `120`), staying completely silent during active back-and-forth chats.
+- **Silent Marking, Deferred Reflection**: Filters UI/flow meta-tools while tracking substantive steps and memory-less turns across turns; once thresholds are met, it marks silently at `Stop` and nudges on the next `PreInvocation` without collapsing or hijacking replies.
+- **Three Practical Skills**: `/dream` runs three-round memory consolidation with atomic `VACUUM INTO` backups; `/hakimem-trust` guards pre-existing `.hakimem/` folders in external repos; `/hakimem-migrate` performs read-only, idempotent import from legacy `.dsh-meow/memory.db` files.
 
-## Requirements & Installation
+---
 
-- **Requirement**: Node.js `>= 25.0.0`
+## Installation & Technical Overview
+
+- **Requirement**: Node.js `>= 25.0.0` (pure ESM + built-in `node:sqlite`, zero external dependencies, zero native compilation).
+- **Validate, Install & Test**:
 
 ```bash
-# Validate plugin manifest and all components
-agy plugin validate --strict .
-
-# Install to local Antigravity global plugins directory
-agy plugin install .
-
-# Run unit and integration tests
-npm test
+agy plugin validate --strict .   # Validate manifest and all components
+agy plugin install .             # Install into local Antigravity plugins directory
+npm test                         # Run unit and integration tests
 ```
 
-> **Local Development Mounting**: Mount the source directory directly via `entries` + `include_only` in `~/.gemini/config/plugins.json` (e.g. `G:/_dev` + `["Hakimem"]`) instead of copying files; Antigravity Language Server skips NTFS Junctions on Windows, so avoid `mklink /J`.
+- **Local Development Mounting**: Point `~/.gemini/config/plugins.json` directly at the parent directory (avoid `mklink /J` on Windows, as Antigravity Language Server skips NTFS Junctions):
 
-## Usage
+```json
+{
+  "entries": [
+    {
+      "path": "G:/_dev",
+      "include_only": ["Hakimem"]
+    }
+  ]
+}
+```
 
-### 1. Daily Conversations (Automatic)
+- **Seven-Layer Model & MCP Tools**: Layers cover `soul` / `user` / `project` (`overview`, `structure`, `decisions`, `quotes`, `ops`, `todo`) / `rules` / `fact` / `lesson` / `topic`. Eager tools: `memory_remember`, `memory_search`, `memory_project`, `memory_read`, `memory_update`; lazy tools: `memory_find_similar`, `memory_dream`, `memory_status`.
+- **Configuration & Env Overrides** (`~/.gemini/config/hakimem/config.json`):
+  - `reflectMode` (default `"preinvocation"`, or `"stop"` / `"off"`), `reflectTurns` (default `7`), `reflectSteps` (default `15`), `idleGapMinutes` (default `120`, `0` disables), `sessionGapNotice` (default `true`).
+  - Environment variables: `HAKIMEM_DISABLE_REFLECT=1`, `HAKIMEM_REFLECT_MODE=preinvocation|stop|off` (overrides `config.json`), `HAKIMEM_DISABLE_TIME_SENSE=1`.
 
-Once enabled, no manual toggle is needed:
-- New sessions automatically load your global long-term memories and current workspace guide on Turn 1;
-- Subsequent turns automatically recall relevant historical memories by keywords;
-- The agent uses built-in MCP tools as needed:
-  - **Eager Tools**: `memory_remember`, `memory_search`, `memory_project`, `memory_read`, `memory_update`;
-  - **Lazy Tools**: `memory_find_similar`, `memory_dream`, `memory_status`.
-
-### 2. Built-in Skills
-
-- `/dream`: Runs three-round memory consolidation (atomic memories / topics / project summary) and creates atomic incremental backups via `VACUUM INTO`.
-- `/hakimem-trust`: Manages the security trust gate for pre-existing `.hakimem/` directories in external repositories (`disable-model-invocation: true`, manual invocation only).
-- `/hakimem-migrate`: Performs read-only, idempotent import from legacy `.dsh-meow/memory.db` databases, routing entries into global and workspace databases automatically.
-
-### 3. Reflection Configuration & Environment Variables
-
-Customize automatic reflection and time sense via `~/.gemini/config/hakimem/config.json` or environment variables:
-
-- `reflectMode` (default `"preinvocation"`):
-  - `"preinvocation"`: Silently marks at `Stop` once thresholds are met and surfaces a reflection reminder in the next `PreInvocation` (recommended).
-  - `"stop"`: Explicitly enables `Stop` hook continuation.
-  - `"off"`: Disables automatic reflection reminders.
-- `reflectTurns` (default `7`): Consecutive user turns without memory tool usage before triggering reflection.
-- `reflectSteps` (default `15`): Cross-turn substantive non-memory tool calls before triggering reflection (automatically filters UI/flow meta-tools such as `update_focus`, `update_steps`, `enter_plan_mode`, `exit_plan_mode`, and `ask_question`).
-- `idleGapMinutes` (default `120`): In-session idle minutes threshold for `[Time Sense]` return notice; set to `0` to disable.
-- `sessionGapNotice` (default `true`): Whether `SessionStart` includes the last interaction timestamp for the workspace or globally.
-- **Environment Overrides**: `HAKIMEM_DISABLE_REFLECT=1`, `HAKIMEM_REFLECT_MODE=preinvocation|stop|off` (takes precedence over `config.json`), `HAKIMEM_DISABLE_TIME_SENSE=1`.
+---
 
 ## Credits
 
