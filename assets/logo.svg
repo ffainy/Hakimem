@@ -1,104 +1,103 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <!-- 奶白小猫色 -->
-    <linearGradient id="b-cat" x1="128" y1="36" x2="128" y2="165" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFBF5" />
-      <stop offset="100%" stop-color="#FFEAD6" />
+    <linearGradient id="hm-b-bg" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c1733"/>
+      <stop offset="55%" stop-color="#110f22"/>
+      <stop offset="100%" stop-color="#0a0915"/>
     </linearGradient>
-    <!-- 甜橙三花耳斑 -->
-    <linearGradient id="b-patch" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FF9F68" />
-      <stop offset="100%" stop-color="#FF7D6B" />
+    <linearGradient id="hm-b-rim" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7eb8ff" stop-opacity="0.78"/>
+      <stop offset="50%" stop-color="#362b5c" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#ff85c0" stop-opacity="0.78"/>
     </linearGradient>
-    <!-- 记忆水晶球渐变 -->
-    <radialGradient id="b-orb" cx="38%" cy="32%" r="68%">
-      <stop offset="0%" stop-color="#E0F7FF" />
-      <stop offset="35%" stop-color="#8EC5FC" />
-      <stop offset="72%" stop-color="#7B61FF" />
-      <stop offset="100%" stop-color="#482994" />
+    <radialGradient id="hm-b-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8b6eff" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#6b4ee6" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#110f22" stop-opacity="0"/>
     </radialGradient>
-    <!-- 球内星云 -->
-    <linearGradient id="b-nebula" x1="78" y1="150" x2="178" y2="210" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9CE3" stop-opacity="0.65" />
-      <stop offset="55%" stop-color="#7AF7FF" stop-opacity="0.75" />
-      <stop offset="100%" stop-color="#FFE680" stop-opacity="0.55" />
+    <linearGradient id="hm-b-ear-l" x1="58" y1="52" x2="104" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b8e1ff"/>
+      <stop offset="100%" stop-color="#638eff"/>
     </linearGradient>
-    <radialGradient id="b-blush" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FF7AA2" stop-opacity="0.75" />
-      <stop offset="100%" stop-color="#FF7AA2" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="b-eye" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2B1D36" />
-      <stop offset="100%" stop-color="#5B3B8C" />
+    <linearGradient id="hm-b-ear-r" x1="198" y1="52" x2="152" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#96a8ff"/>
+      <stop offset="100%" stop-color="#6952d6"/>
     </linearGradient>
-    <filter id="b-glow" x="-35%" y="-35%" width="170%" height="170%">
-      <feGaussianBlur stdDeviation="5" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
+    <linearGradient id="hm-b-top-l" x1="60" y1="80" x2="128" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8ac5ff"/>
+      <stop offset="100%" stop-color="#5869e0"/>
+    </linearGradient>
+    <linearGradient id="hm-b-top-r" x1="196" y1="80" x2="128" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#737dff"/>
+      <stop offset="100%" stop-color="#4c3eb8"/>
+    </linearGradient>
+    <linearGradient id="hm-b-bot-l" x1="62" y1="116" x2="128" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4e52c4"/>
+      <stop offset="100%" stop-color="#2b266e"/>
+    </linearGradient>
+    <linearGradient id="hm-b-bot-r" x1="194" y1="116" x2="128" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3f369e"/>
+      <stop offset="100%" stop-color="#211852"/>
+    </linearGradient>
+    <linearGradient id="hm-b-star-tl" x1="100" y1="98" x2="128" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#a8e4ff"/>
+    </linearGradient>
+    <linearGradient id="hm-b-star-tr" x1="128" y1="98" x2="156" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#dff4ff"/>
+      <stop offset="100%" stop-color="#96b2ff"/>
+    </linearGradient>
+    <linearGradient id="hm-b-star-bl" x1="100" y1="126" x2="128" y2="154" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b8d9ff"/>
+      <stop offset="100%" stop-color="#797eff"/>
+    </linearGradient>
+    <linearGradient id="hm-b-star-br" x1="128" y1="126" x2="156" y2="154" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffd6eb"/>
+      <stop offset="100%" stop-color="#ffe08c"/>
+    </linearGradient>
+    <linearGradient id="hm-b-orbit-f" x1="40" y1="142" x2="216" y2="142" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff7eb6" stop-opacity="0.18"/>
+      <stop offset="32%" stop-color="#ff85c0"/>
+      <stop offset="56%" stop-color="#fff4d6"/>
+      <stop offset="82%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="hm-b-orbit-b" x1="40" y1="142" x2="216" y2="142" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7eb8ff" stop-opacity="0.12"/>
+      <stop offset="50%" stop-color="#c4a7ff" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ff85c0" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="hm-b-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-
-  <!-- 周围微光星尘 -->
-  <path d="M40 74 L42.5 81 L49 83.5 L42.5 86 L40 93 L37.5 86 L31 83.5 L37.5 81 Z" fill="#FFE680" stroke="#3B2838" stroke-width="1.8" stroke-linejoin="round" />
-  <path d="M214 68 L216.5 74 L222 76 L216.5 78 L214 84 L211.5 78 L206 76 L211.5 74 Z" fill="#9EEBFF" stroke="#3B2838" stroke-width="1.8" stroke-linejoin="round" />
-  <circle cx="44" cy="186" r="4.5" fill="#C4B5FD" />
-  <circle cx="216" cy="178" r="4" fill="#FFD1E3" />
-
-  <!-- 小猫身体与头部（趴在记忆水晶球后面） -->
-  <path
-    d="M66 96 C58 64 60 40 73 36 C85 33 98 49 105 64 C112 61 120 60 128 60 C136 60 144 61 151 64 C158 49 171 33 183 36 C196 40 198 64 190 96 C200 109 204 126 198 144 C191 164 166 176 128 176 C90 176 65 164 58 144 C52 126 56 109 66 96 Z"
-    fill="url(#b-cat)"
-    stroke="#3B2838"
-    stroke-width="5"
-    stroke-linejoin="round"
-  />
-
-  <!-- 三花左耳小暖斑 -->
-  <path d="M68 88 C62 66 64 44 74 39 C83 36 93 48 100 63 C86 67 74 75 68 88 Z" fill="url(#b-patch)" opacity="0.88" />
-  <!-- 粉嫩右内耳 -->
-  <path d="M184 85 C189 67 188 49 181 45 C173 42 164 54 157 67 C167 71 176 77 184 85 Z" fill="#FFA6C1" />
-  <path d="M72 82 C68 67 69 52 75 49 C80 47 87 56 92 66 C84 70 78 76 72 82 Z" fill="#FFB8CE" />
-
-  <!-- 小猫表情（低眼位大萌眼 + 腮红 + 小猫嘴） -->
-  <ellipse cx="78" cy="126" rx="15" ry="9" fill="url(#b-blush)" />
-  <ellipse cx="178" cy="126" rx="15" ry="9" fill="url(#b-blush)" />
-
-  <ellipse cx="96" cy="108" rx="14" ry="15.5" fill="url(#b-eye)" />
-  <circle cx="91" cy="102" r="5.2" fill="#FFFFFF" />
-  <circle cx="101" cy="114" r="2.6" fill="#FFFFFF" />
-
-  <ellipse cx="160" cy="108" rx="14" ry="15.5" fill="url(#b-eye)" />
-  <circle cx="155" cy="102" r="5.2" fill="#FFFFFF" />
-  <circle cx="165" cy="114" r="2.6" fill="#FFFFFF" />
-
-  <path d="M124 119 C126 117 130 117 132 119 C133 121 130 123 128 123 C126 123 123 121 124 119 Z" fill="#FF7C9E" />
-  <path d="M117 127 C121 132 126 131 128 126 C130 131 135 132 139 127" stroke="#3B2838" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
-
-  <!-- 记忆水晶球（下方居中，发光星云 + 记忆星座连线） -->
-  <g filter="url(#b-glow)">
-    <circle cx="128" cy="184" r="52" fill="url(#b-orb)" stroke="#3B2838" stroke-width="5" />
-    <!-- 球内流光星云 -->
-    <path d="M86 189 C99 165 141 161 168 180 C155 202 107 212 86 189 Z" fill="url(#b-nebula)" />
-    <!-- 记忆星座连线 -->
-    <path d="M104 189 L120 172 L141 184 L154 167" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
-    <circle cx="104" cy="189" r="3.6" fill="#FFF3B0" />
-    <circle cx="120" cy="172" r="4.2" fill="#FFFFFF" />
-    <circle cx="141" cy="184" r="3.6" fill="#A5F3FC" />
-    <circle cx="154" cy="167" r="4.5" fill="#FFF3B0" />
-    <!-- 球心灵魂小星火 -->
-    <path d="M128 184 L131 193 L140 196 L131 199 L128 208 L125 199 L116 196 L125 193 Z" fill="#FFF7BD" />
-    <!-- 水晶玻璃高光 -->
-    <path d="M92 164 C98 148 113 140 128 139" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round" opacity="0.72" />
-    <circle cx="141" cy="141" r="2.8" fill="#FFFFFF" opacity="0.75" />
+  <rect x="12" y="12" width="232" height="232" rx="56" fill="url(#hm-b-bg)" stroke="url(#hm-b-rim)" stroke-width="2.5"/>
+  <circle cx="128" cy="128" r="88" fill="url(#hm-b-aura)"/>
+  <!-- 后景轻盈轨道 -->
+  <path d="M 40 132 A 90 28 0 0 1 216 132" transform="rotate(-24 128 132)" stroke="url(#hm-b-orbit-b)" stroke-width="3" stroke-linecap="round"/>
+  <!-- 6块对称几何切面猫首晶盾（顶部立体猫耳，下端优雅收尖） -->
+  <path d="M 65 50 L 104 78 L 58 114 Z" fill="url(#hm-b-ear-l)"/>
+  <path d="M 191 50 L 152 78 L 198 114 Z" fill="url(#hm-b-ear-r)"/>
+  <path d="M 104 78 L 128 73 L 128 128 L 58 114 Z" fill="url(#hm-b-top-l)"/>
+  <path d="M 152 78 L 128 73 L 128 128 L 198 114 Z" fill="url(#hm-b-top-r)"/>
+  <path d="M 58 114 L 128 128 L 128 206 L 78 164 Z" fill="url(#hm-b-bot-l)"/>
+  <path d="M 198 114 L 128 128 L 128 206 L 178 164 Z" fill="url(#hm-b-bot-r)"/>
+  <!-- 晶盾微光轮廓与棱线 -->
+  <path d="M 65 50 L 104 78 L 128 73 L 152 78 L 191 50 L 198 114 L 178 164 L 128 206 L 78 164 L 58 114 Z" stroke="#c7d8ff" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M 58 114 L 128 128 L 198 114 M 128 73 L 128 206 M 104 78 L 128 128 L 152 78" stroke="#d9e5ff" stroke-opacity="0.22" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- 盾心四象限四角星芒 -->
+  <path d="M 128 96 C 128 114 116 126 98 126 L 128 126 Z" fill="url(#hm-b-star-tl)"/>
+  <path d="M 128 96 C 128 114 140 126 158 126 L 128 126 Z" fill="url(#hm-b-star-tr)"/>
+  <path d="M 98 126 C 116 126 128 138 128 156 L 128 126 Z" fill="url(#hm-b-star-bl)"/>
+  <path d="M 158 126 C 140 126 128 138 128 156 L 128 126 Z" fill="url(#hm-b-star-br)"/>
+  <path d="M 128 96 C 128 114 140 126 158 126 C 140 126 128 138 128 156 C 128 138 116 126 98 126 C 116 126 128 114 128 96 Z" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- 前景斜掠发光星轨 -->
+  <g filter="url(#hm-b-glow)" transform="rotate(-24 128 132)">
+    <path d="M 216 132 A 90 28 0 0 1 40 132" stroke="#ff85c0" stroke-opacity="0.28" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M 216 132 A 90 28 0 0 1 40 132" stroke="url(#hm-b-orbit-f)" stroke-width="3.8" stroke-linecap="round"/>
   </g>
-
-  <!-- 两只扒在水晶球上沿的肉嘟嘟小猫爪 -->
-  <g>
-    <ellipse cx="88" cy="150" rx="15.5" ry="12.5" transform="rotate(-14 88 150)" fill="#FFF8F0" stroke="#3B2838" stroke-width="4.5" />
-    <path d="M83 141 L85 147 M92 140 L92 146" stroke="#3B2838" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
-    <ellipse cx="168" cy="150" rx="15.5" ry="12.5" transform="rotate(14 168 150)" fill="#FFF8F0" stroke="#3B2838" stroke-width="4.5" />
-    <path d="M164 140 L164 146 M173 141 L171 147" stroke="#3B2838" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
-  </g>
+  <!-- 异色瞳彩蛋：左樱粉 × 右琥珀金极简小星 -->
+  <path d="M 56 174 C 56 180 60 184 66 184 C 60 184 56 188 56 194 C 56 188 52 184 46 184 C 52 184 56 180 56 174 Z" fill="#ff7eb6"/>
+  <path d="M 198 174 C 198 180 202 184 208 184 C 202 184 198 188 198 194 C 198 188 194 184 188 184 C 194 184 198 180 198 174 Z" fill="#ffd166"/>
 </svg>
