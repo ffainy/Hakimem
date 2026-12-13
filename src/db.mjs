@@ -8,13 +8,13 @@ import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fillTemplate, keyedValue } from './prompts.mjs'
+import { GLOBAL_PROJECT_CANON, GLOBAL_PROJECT_CANON_EN, globalProjectMarker, isGlobalProject } from './scope.mjs'
+
+export { GLOBAL_PROJECT_CANON, GLOBAL_PROJECT_CANON_EN, globalProjectMarker, isGlobalProject }
 
 export const LEVELS = ['soul', 'user', 'project', 'fact', 'lesson', 'topic', 'rules']
 export const SEARCHABLE_LEVELS = ['fact', 'lesson', 'topic', 'rules']
 export const PROJECT_SUBCATEGORIES = ['overview', 'structure', 'decisions', 'quotes', 'ops', 'todo']
-
-export const GLOBAL_PROJECT_CANON = '全局'
-export const GLOBAL_PROJECT_CANON_EN = 'global'
 
 const COMMON_COLS = `
   id TEXT PRIMARY KEY,
@@ -47,22 +47,6 @@ const SCHEMAS = {
     project TEXT)`,
   rules: `CREATE TABLE IF NOT EXISTS rules (${COMMON_COLS},
     project TEXT)`,
-}
-
-export function globalProjectMarker(lang = 'zh') {
-  try {
-    return keyedValue('labels', 'project.global', lang)
-  } catch {
-    return GLOBAL_PROJECT_CANON
-  }
-}
-
-export function isGlobalProject(field, lang = 'zh') {
-  if (field === null || field === undefined) return false
-  const trimmed = String(field).trim()
-  if (trimmed === GLOBAL_PROJECT_CANON) return true
-  if (trimmed.toLowerCase() === GLOBAL_PROJECT_CANON_EN) return true
-  return trimmed.toLowerCase() === globalProjectMarker(lang).toLowerCase()
 }
 
 export function isGlobalScope(field, lang = 'zh') {

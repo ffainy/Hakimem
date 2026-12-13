@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MemoryDb } from '../src/db.mjs'
 import { PLUGIN_ROOT, globalDbPath, workspaceDbPath } from '../src/paths.mjs'
-import { readSession, setCurrentProject } from '../src/session.mjs'
+import { consumePreToolContext, readSession, setCurrentProject } from '../src/session.mjs'
 import { HakimemStore } from '../src/store.mjs'
 
 function runHook(event, payload, home, extraEnv = {}) {
@@ -130,7 +130,18 @@ test('PostToolUse ignores UI/flow meta-tools and never triggers reflection for 2
   mkdirSync(join(ws, '.git'), { recursive: true })
   const convId = 'conv-meta-1'
   const basePayload = { conversationId: convId, cwd: ws, workspacePaths: [ws] }
-  const metaTools = ['update_focus', 'update_steps', 'enter_plan_mode', 'exit_plan_mode', 'ask_question']
+  const metaTools = [
+    'update_focus',
+    'update_steps',
+    'enter_plan_mode',
+    'exit_plan_mode',
+    'ask_question',
+    'swarm',
+    'run_workflow',
+    'search_marketplace',
+    'list_resources',
+    'read_resource',
+  ]
 
   try {
     runHook('SessionStart', { ...basePayload, hookEventName: 'SessionStart' }, home)
@@ -553,6 +564,162 @@ test('Config switches (idleGapMinutes: 0, sessionGapNotice: false) and HAKIMEM_D
       HAKIMEM_DISABLE_TIME_SENSE: '1',
     })
     assert.deepEqual(pEnv2, {})
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('Case-insensitive Hakimem_memory matching resets counters on eager mcp_Hakimem_* and call_mcp_tool', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-case-'))
+  const home = join(root, 'home')
+  const ws = join(root, 'repo')
+  mkdirSync(join(ws, '.git'), { recursive: true })
+  const convId = 'conv-case-1'
+  const basePayload = { conversationId: convId, cwd: ws, workspacePaths: [ws] }
+
+  try {
+    runHook('SessionStart', { ...basePayload, hookEventName: 'SessionStart' }, home)
+    runHook('PreInvocation', { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: 'start' }, home)
+
+    // Trigger reflectPending via 15 substantive steps + Stop
+    for (let i = 0; i < 15; i++) {
+      runHook('PostToolUse', { ...basePayload, hookEventName: 'PostToolUse', toolCall: { id: `r${i}`, name: 'read_file', args: {} } }, home)
+    }
+    runHook('Stop', { ...basePayload, hookEventName: 'Stop', terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }, home)
+    assert.equal(readSession(convId, home).reflectPending, true)
+
+    // PreToolUse breadcrumb + PostToolUse for real eager tool name mcp_Hakimem_memory_memory_remember (capital H)
+    const rememberArgs = { content: '测试大小写匹配', project: 'hakimem', importance: 2 }
+    const preTool = runHook(
+      'PreToolUse',
+      { ...basePayload, hookEventName: 'PreToolUse', toolCall: { name: 'mcp_Hakimem_memory_memory_remember', args: rememberArgs } },
+      home,
+    )
+    assert.deepEqual(preTool, { decision: 'allow' })
+    const consumed = consumePreToolContext(home, 'memory_remember', rememberArgs)
+    assert.equal(consumed?.conversationId, convId)
+
+    runHook(
+      'PostToolUse',
+      { ...basePayload, hookEventName: 'PostToolUse', toolCall: { name: 'mcp_Hakimem_memory_memory_remember', args: rememberArgs } },
+      home,
+    )
+    const afterEager = readSession(convId, home)
+    assert.equal(afterEager.consecutiveNonMemorySteps, 0)
+    assert.equal(afterEager.consecutiveNonMemoryTurns, 0)
+    assert.equal(afterEager.reflectPending, false)
+    assert.equal(afterEager.lastToolWasMemory, true)
+    assert.equal(afterEager.turnUsedMemory, true)
+
+    // Verify call_mcp_tool with ServerName 'Hakimem_memory' (both memory_status and custom_probe to cover server match)
+    runHook('PostToolUse', { ...basePayload, hookEventName: 'PostToolUse', toolCall: { name: 'read_file', args: {} } }, home)
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 1)
+
+    runHook(
+      'PostToolUse',
+      {
+        ...basePayload,
+        hookEventName: 'PostToolUse',
+        toolCall: { name: 'call_mcp_tool', args: { ServerName: 'Hakimem_memory', ToolName: 'memory_status', Arguments: {} } },
+      },
+      home,
+    )
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 0)
+    assert.equal(readSession(convId, home).lastToolWasMemory, true)
+
+    runHook('PostToolUse', { ...basePayload, hookEventName: 'PostToolUse', toolCall: { name: 'read_file', args: {} } }, home)
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 1)
+
+    runHook(
+      'PostToolUse',
+      {
+        ...basePayload,
+        hookEventName: 'PostToolUse',
+        toolCall: { name: 'call_mcp_tool', args: { ServerName: 'Hakimem_memory', ToolName: 'custom_probe', Arguments: {} } },
+      },
+      home,
+    )
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 0)
+    assert.equal(readSession(convId, home).lastToolWasMemory, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('PostToolUse fast-path handles >200KB result with decoy JSON/escapes, resets on memory calls, and fails open when malformed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-fastpath-'))
+  const home = join(root, 'home')
+  const ws = join(root, 'repo')
+  mkdirSync(join(ws, '.git'), { recursive: true })
+  const convId = 'conv-fast-1'
+  const basePayload = { conversationId: convId, cwd: ws, workspacePaths: [ws] }
+
+  try {
+    runHook('SessionStart', { ...basePayload, hookEventName: 'SessionStart' }, home)
+    runHook('PreInvocation', { ...basePayload, hookEventName: 'PreInvocation', lastUserInput: 'big payload' }, home)
+
+    // 1. >200KB read_file result containing decoy JSON, wrong conversationId, and escaped quotes (\" and \\")
+    const decoyFragment = 'prefix "toolCall":{"name":"mcp_Hakimem_memory_memory_remember"},"conversationId":"wrong" \\"escaped\\" \\\\"double\\\\" '
+    const bigResult = decoyFragment.repeat(2000)
+    assert.ok(bigResult.length > 200_000)
+
+    const postBigRead = runHook(
+      'PostToolUse',
+      {
+        ...basePayload,
+        hookEventName: 'PostToolUse',
+        result: bigResult,
+        toolCall: { id: 'big1', name: 'read_file', args: { Path: 'huge.log', Content: 'x'.repeat(10_000) } },
+      },
+      home,
+    )
+    assert.deepEqual(postBigRead, {})
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 1)
+    assert.equal(readSession(convId, home).lastToolWasMemory, false)
+    assert.equal(readSession('wrong', home).consecutiveNonMemorySteps, 0)
+
+    // 2. >200KB eager memory_search payload resets counters
+    runHook(
+      'PostToolUse',
+      {
+        ...basePayload,
+        hookEventName: 'PostToolUse',
+        toolCall: { name: 'mcp_Hakimem_memory_memory_search', args: { query: 'test', extra: 'y'.repeat(10_000) } },
+        result: bigResult,
+      },
+      home,
+    )
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 0)
+    assert.equal(readSession(convId, home).lastToolWasMemory, true)
+
+    // 3. >200KB call_mcp_tool payload with large Arguments + large result resets counters
+    runHook('PostToolUse', { ...basePayload, hookEventName: 'PostToolUse', toolCall: { name: 'read_file', args: {} } }, home)
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 1)
+
+    runHook(
+      'PostToolUse',
+      {
+        ...basePayload,
+        hookEventName: 'PostToolUse',
+        toolCall: {
+          name: 'call_mcp_tool',
+          args: {
+            Arguments: { blob: 'z'.repeat(20_000) },
+            ServerName: 'Hakimem_memory',
+            ToolName: 'memory_status',
+          },
+        },
+        result: bigResult,
+      },
+      home,
+    )
+    assert.equal(readSession(convId, home).consecutiveNonMemorySteps, 0)
+    assert.equal(readSession(convId, home).lastToolWasMemory, true)
+
+    // 4. >8KB malformed PostToolUse payload fails open with {} and exit 0
+    const badBig = `{"conversationId":"${convId}","result":"unterminated_${'a'.repeat(9000)}`
+    const badRes = runHook('PostToolUse', badBig, home)
+    assert.deepEqual(badRes, {})
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

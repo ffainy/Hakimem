@@ -6,7 +6,7 @@
 
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildFirstTurnSnapshot, buildIdleReturnNotice, buildTurnHitInjection } from '../src/inject.mjs'
+import { parsePostToolUsePayload } from '../src/hook-payload.mjs'
 import { getHakimemHome, logsDir, resolveReflectMode, resolveWorkspaceRoot } from '../src/paths.mjs'
 import {
   buildReflectPrompt,
@@ -21,7 +21,6 @@ import {
   sha256Text,
   updateSession,
 } from '../src/session.mjs'
-import { HakimemStore } from '../src/store.mjs'
 import { nowMs } from '../src/time.mjs'
 
 const TOOL_NAMES = [
@@ -52,8 +51,9 @@ function safeOutput(obj) {
 
 function extractMcpToolAndArgs(toolCall) {
   const name = String(toolCall?.name ?? '')
+  const lowerName = name.trim().toLowerCase()
   const rawArgs = toolCall?.args ?? {}
-  if (name === 'call_mcp_tool') {
+  if (lowerName === 'call_mcp_tool') {
     const innerName = String(rawArgs?.ToolName ?? rawArgs?.toolName ?? '')
     let innerArgs = rawArgs?.Arguments ?? rawArgs?.arguments ?? {}
     if (typeof innerArgs === 'string') {
@@ -65,8 +65,8 @@ function extractMcpToolAndArgs(toolCall) {
     }
     return { toolName: innerName, args: innerArgs && typeof innerArgs === 'object' ? innerArgs : {} }
   }
-  if (name.startsWith('mcp_')) {
-    const matched = TOOL_NAMES.find((t) => name.endsWith(`_${t}`) || name === t)
+  if (lowerName.startsWith('mcp_')) {
+    const matched = TOOL_NAMES.find((t) => lowerName.endsWith(`_${t}`) || lowerName === t)
     if (matched) {
       return { toolName: matched, args: rawArgs && typeof rawArgs === 'object' ? rawArgs : {} }
     }
@@ -74,34 +74,20 @@ function extractMcpToolAndArgs(toolCall) {
   return null
 }
 
-function runEvent(eventHint) {
+async function runEvent(eventHint) {
   const now = nowMs()
   const rawStdin = readFileSync(0, 'utf8')
-  const payload = rawStdin.trim() ? JSON.parse(rawStdin) : {}
+  const payload =
+    eventHint === 'PostToolUse'
+      ? parsePostToolUsePayload(rawStdin)
+      : rawStdin.trim()
+        ? JSON.parse(rawStdin)
+        : {}
   const event = String(payload.hookEventName || eventHint || '')
   const home = getHakimemHome()
   const conversationId = typeof payload.conversationId === 'string' && payload.conversationId.trim()
     ? payload.conversationId.trim()
     : 'default'
-  const wsRoot = resolveWorkspaceRoot({
-    cwd: payload.cwd,
-    workspacePaths: payload.workspacePaths,
-  })
-
-  if (event === 'PreToolUse') {
-    const extracted = extractMcpToolAndArgs(payload.toolCall)
-    if (extracted && TOOL_NAMES.includes(extracted.toolName)) {
-      recordPreToolContext(home, {
-        toolName: extracted.toolName,
-        args: extracted.args,
-        conversationId,
-        wsRoot,
-        cwd: payload.cwd ?? null,
-        workspacePaths: payload.workspacePaths ?? [],
-      })
-    }
-    return { decision: 'allow' }
-  }
 
   if (event === 'PostToolUse') {
     const toolName = String(payload.toolCall?.name ?? '')
@@ -130,6 +116,30 @@ function runEvent(eventHint) {
     return {}
   }
 
+  const wsRoot = resolveWorkspaceRoot({
+    cwd: payload.cwd,
+    workspacePaths: payload.workspacePaths,
+  })
+
+  if (event === 'PreToolUse') {
+    const extracted = extractMcpToolAndArgs(payload.toolCall)
+    if (extracted && TOOL_NAMES.includes(extracted.toolName)) {
+      recordPreToolContext(home, {
+        toolName: extracted.toolName,
+        args: extracted.args,
+        conversationId,
+        wsRoot,
+        cwd: payload.cwd ?? null,
+        workspacePaths: payload.workspacePaths ?? [],
+      })
+    }
+    return { decision: 'allow' }
+  }
+
+  const [{ HakimemStore }, { buildFirstTurnSnapshot, buildIdleReturnNotice, buildTurnHitInjection }] = await Promise.all([
+    import('../src/store.mjs'),
+    import('../src/inject.mjs'),
+  ])
   const store = new HakimemStore({ home })
   try {
     if (event === 'SessionStart') {
@@ -328,7 +338,7 @@ function runEvent(eventHint) {
 
 const eventArg = process.argv[2] || ''
 try {
-  const result = runEvent(eventArg)
+  const result = await runEvent(eventArg)
   safeOutput(result)
 } catch (err) {
   logHookError(getHakimemHome(), eventArg || 'unknown', err)

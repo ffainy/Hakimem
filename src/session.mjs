@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWriteFile, getHakimemHome, normalizePathKey, runtimeDir, sessionsDir } from './paths.mjs'
-import { isGlobalProject } from './db.mjs'
+import { isGlobalProject } from './scope.mjs'
 
 export const MAX_REINJECT_PROJECTS = 8
 export const MAX_REINJECT_WRITTEN = 20

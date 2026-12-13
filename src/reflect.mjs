@@ -17,13 +17,18 @@ export const IGNORED_META_TOOLS = new Set([
   'manage_subagents',
   'schedule',
   'send_message',
+  'swarm',
+  'run_workflow',
+  'search_marketplace',
+  'list_resources',
+  'read_resource',
 ])
 
 /**
  * 判断工具是否属于纯 UI / 流程控制元工具（不计入实质工作步数）。
  */
 export function isIgnoredMetaTool(toolName) {
-  const name = String(toolName ?? '').trim()
+  const name = String(toolName ?? '').trim().toLowerCase()
   return !name || IGNORED_META_TOOLS.has(name)
 }
 
@@ -31,13 +36,13 @@ export function isIgnoredMetaTool(toolName) {
  * 判断一次工具调用是否属于 hakimem 记忆工具（用于重置连续非记忆步数与轮次）。
  */
 export function isMemoryToolCall(toolName, args) {
-  const name = String(toolName ?? '')
-  if (name.startsWith('memory_')) return true
-  if (name.startsWith('mcp_hakimem_')) return true
-  if (name === 'call_mcp_tool') {
-    const server = String(args?.ServerName ?? args?.serverName ?? '')
-    const innerTool = String(args?.ToolName ?? args?.toolName ?? '')
-    if (server.includes('hakimem') || innerTool.startsWith('memory_')) return true
+  const lowerName = String(toolName ?? '').trim().toLowerCase()
+  if (lowerName.startsWith('memory_')) return true
+  if (lowerName.startsWith('mcp_hakimem_')) return true
+  if (lowerName === 'call_mcp_tool') {
+    const lowerServer = String(args?.ServerName ?? args?.serverName ?? '').trim().toLowerCase()
+    const lowerInnerTool = String(args?.ToolName ?? args?.toolName ?? '').trim().toLowerCase()
+    if (lowerServer.includes('hakimem') || lowerInnerTool.startsWith('memory_')) return true
   }
   return false
 }

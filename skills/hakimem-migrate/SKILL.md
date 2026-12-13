@@ -10,13 +10,13 @@ disable-model-invocation: true
 
 从老仓库的 `.dsh-meow/memory.db` 以**严格只读**方式导入记忆到 `hakimem`（`soul`/`user`/全局条目自动分流至 `~/.gemini/config/hakimem/global.db`，项目专属条目导入 `<gitRoot>/.hakimem/memory.db`），不修改、不锁死原 DSH 库，支持重复执行幂等跳过。
 
-执行脚本时，请先根据当前 `SKILL.md` 所在路径定位 `<pluginRoot>`（向上两级目录，全局安装默认路径为 `~/.gemini/config/plugins/hakimem`），并显式传入 `<workspacePath>`，不要在项目目录中直接用相对路径 `../../scripts/...`：
+执行脚本时，请先根据当前 `SKILL.md` 所在路径定位 `<pluginRoot>`（以当前 `SKILL.md` 向上两级目录为准；本机 `plugins.json` 挂载路径为 `G:\_dev\Hakimem`），并显式传入 `<workspacePath>`，不要在项目目录中直接用相对路径 `../../scripts/...`：
 
 1. **先预览（Dry-run）**：
    ```bash
    node "<pluginRoot>/scripts/migrate-cli.mjs" --workspace "<workspacePath>" --dry-run
    ```
-   （Windows PowerShell 示例：`node "$env:USERPROFILE\.gemini\config\plugins\hakimem\scripts\migrate-cli.mjs" --workspace "<workspacePath>" --dry-run`）
+   （Windows PowerShell 示例：`node "G:\_dev\Hakimem\scripts\migrate-cli.mjs" --workspace "<workspacePath>" --dry-run`）
    向用户展示各层待导入数量及全局库/工作区库分流结果。
 2. **确认后执行导入**：
    ```bash
