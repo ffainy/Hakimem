@@ -45,9 +45,9 @@
 - reflect.noProjects: （暂无）
 - remember.error.content: memory_remember: content 参数必填，请补充要记住的内容后重试
 - remember.error.project: memory_remember: project 参数必填——全局信息填"{global}"，具体项目填项目名（多个项目用英文逗号分隔），请补充后重试
-- remember.error.keywords: memory_remember: keywords 参数必填——请总结 8-13 个内容关键词供检索（不要用项目名当关键词），请补充后重试
-- remember.error.keywordsEmpty: memory_remember: keywords 参数收到了、但解析不出任何关键词（收到 {received}）——请传字符串数组，或逗号分隔的关键词文本，重试即可
-- remember.error.importance: memory_remember: importance 参数必填——请评估重要性：4=致命红线/健康安全，3=用户强调/全局适用，2=用户决策抽象总结，1=琐碎，请补充后重试
+- remember.error.keywords: memory_remember: 无法从正文自动提取关键词，请补充 8-13 个 JSON 字符串数组形式的检索关键词（不要用项目名当关键词），如 ["登录", "鉴权"]，重试即可
+- remember.error.keywordsEmpty: memory_remember: keywords 参数收到了、但解析不出任何关键词（收到 {received}）——请传 JSON 字符串数组，如 ["登录", "鉴权"]，重试即可
+- remember.error.importance: memory_remember: importance 参数必填——默认 1 或 2（3 及以上是免衰减稀有档，请勿虚标）：4=致命红线/安全隐私/财产损失，3=极重要长期硬约束，2=用户决策/重要经验/全局规则，1=普通事实与进度，请补充后重试
 - inject.lastWorkspaceActivity: 上次在本工作区互动：{time}（{ago}）
 - inject.lastGlobalActivity: 上次跨会话互动：{time}（{ago}）
 - inject.idleNotice: 【时间感知】距本会话上次活动已过去 {idle}（上次活动：{lastTime}；本会话已持续 {age}）。

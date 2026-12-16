@@ -417,6 +417,14 @@ export class MemoryDb {
     return this.p('SELECT * FROM windows WHERE session_id = ?').get(sessionId)
   }
 
+  checkpointPassive() {
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(PASSIVE)')
+    } catch {
+      /* ignore */
+    }
+  }
+
   close() {
     try {
       this.db.close()

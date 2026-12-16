@@ -27,6 +27,8 @@ export class HakimemStore {
     this.config = config ?? loadConfig(home)
     this.globalDb = null
     this.wsDbs = new Map()
+    this.wsDbLastUsed = new Map()
+    this._idleTimer = null
   }
 
   getGlobalDbPath() {
@@ -58,6 +60,7 @@ export class HakimemStore {
       db = new MemoryDb(dbFile)
       this.wsDbs.set(key, db)
     }
+    this.wsDbLastUsed.set(key, Date.now())
     return db
   }
 
@@ -67,6 +70,9 @@ export class HakimemStore {
   getWorkspaceDbForWrite(wsRoot) {
     if (!wsRoot) {
       throw new Error('当前会话无工作区路径，无法写入工作区记忆库（可传 scope="global" 存入全局库）。')
+    }
+    if (!existsSync(wsRoot)) {
+      throw new Error(`工作区目录不存在，已拒绝创建记忆库：${wsRoot}`)
     }
     const state = this.trustState(wsRoot)
     if (state === 'untrusted') {
@@ -82,6 +88,7 @@ export class HakimemStore {
       db = new MemoryDb(dbFile)
       this.wsDbs.set(key, db)
     }
+    this.wsDbLastUsed.set(key, Date.now())
     if (creating) {
       registerCreatedWorkspace(wsRoot, this.home)
     }
@@ -211,12 +218,48 @@ export class HakimemStore {
     }
   }
 
+  sweepIdleWorkspaceDbs(maxIdleMs = 5 * 60_000, now = Date.now()) {
+    let closed = 0
+    for (const [key, db] of [...this.wsDbs.entries()]) {
+      const lastUsed = this.wsDbLastUsed.get(key) ?? 0
+      if (now - lastUsed >= maxIdleMs) {
+        db.checkpointPassive()
+        db.close()
+        this.wsDbs.delete(key)
+        this.wsDbLastUsed.delete(key)
+        closed++
+      }
+    }
+    return closed
+  }
+
+  startIdleSweeper({ maxIdleMs = 5 * 60_000, intervalMs = 60_000 } = {}) {
+    this.stopIdleSweeper()
+    this._idleTimer = setInterval(() => {
+      try {
+        this.sweepIdleWorkspaceDbs(maxIdleMs)
+      } catch {
+        /* ignore */
+      }
+    }, intervalMs)
+    this._idleTimer.unref?.()
+  }
+
+  stopIdleSweeper() {
+    if (this._idleTimer) {
+      clearInterval(this._idleTimer)
+      this._idleTimer = null
+    }
+  }
+
   closeAll() {
+    this.stopIdleSweeper()
     if (this.globalDb) {
       this.globalDb.close()
       this.globalDb = null
     }
     for (const db of this.wsDbs.values()) db.close()
     this.wsDbs.clear()
+    this.wsDbLastUsed.clear()
   }
 }

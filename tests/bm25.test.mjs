@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findSimilar, jaccardSimilarity, keywordHitScore, recencyWeight, search, stemEn, tokenize } from '../src/bm25.mjs'
+import { findSimilar, identifierInQuery, jaccardSimilarity, keywordHitScore, recencyWeight, search, stemEn, tokenize } from '../src/bm25.mjs'
 
 test('tokenize handles CJK bigrams and EN Porter stemming', () => {
   assert.deepEqual(tokenize('记忆系统', 'zh'), ['记忆', '忆系', '系统'])
@@ -47,4 +47,30 @@ test('keywordHitScore enforces Rule D (2+ keywords or 3+ char identifier)', () =
   assert.ok(jaccardSimilarity('记忆插件采用双库隔离架构', '记忆插件采用双库隔离架构设计') > 0.7)
   const sim = findSimilar('端口 鉴权 超时', docs, 2)
   assert.equal(sim[0].id, 'hit-kw')
+})
+
+test('identifierInQuery and keywordHitScore handle mixed/short identifiers with underscore boundaries', () => {
+  assert.equal(identifierInQuery('型号7', '请排查型号7异常'), true)
+  assert.equal(identifierInQuery('X7', '兼容 X7-Pro 协议'), true)
+  assert.equal(identifierInQuery('X7', '兼容 X70 协议'), false)
+  assert.equal(identifierInQuery('7', '第 7 步'), false)
+  assert.equal(identifierInQuery('db', '检查 my_db_config 配置'), false)
+  assert.equal(identifierInQuery('db_id', '传入 db_id 参数'), true)
+  assert.equal(identifierInQuery('db_id', '传入 my_db_id 参数'), false)
+  assert.equal(identifierInQuery('in', 'put it in box'), false)
+  assert.equal(identifierInQuery('测试', '这是一次压力测试'), false)
+
+  const now = Date.now()
+  const docs = [
+    { id: 'id-m7', level: 'fact', title: null, content: '型号7 适配说明', keywords: ['型号7'], importance: 1, created_at: now, updated_at: now },
+    { id: 'id-x7', level: 'fact', title: null, content: 'X7 协议', keywords: ['X7'], importance: 1, created_at: now, updated_at: now },
+    { id: 'id-db', level: 'fact', title: null, content: 'db_id 主键规范', keywords: ['db_id'], importance: 1, created_at: now, updated_at: now },
+    { id: 'id-cn', level: 'fact', title: null, content: '测试', keywords: ['测试'], importance: 1, created_at: now, updated_at: now },
+  ]
+
+  assert.deepEqual(keywordHitScore('型号7 报错怎么办', docs, { k: 5, now }).map((h) => h.id), ['id-m7'])
+  assert.deepEqual(keywordHitScore('看看 X7-Pro 能不能过', docs, { k: 5, now }).map((h) => h.id), ['id-x7'])
+  assert.deepEqual(keywordHitScore('看看 X70 能不能过', docs, { k: 5, now }), [])
+  assert.deepEqual(keywordHitScore('需要 db_id 吗', docs, { k: 5, now }).map((h) => h.id), ['id-db'])
+  assert.deepEqual(keywordHitScore('做一次压力测试', docs, { k: 5, now }), [])
 })

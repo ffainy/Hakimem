@@ -8,9 +8,9 @@
 - memory_remember.param.project: 必填。项目名（level=project 时必须是具体项目名）；全局适用的信息填"全局"；同时适用于多个项目时用英文逗号分隔，如"dsh,hakimem"。
 - memory_remember.param.subcategory: project 子类：overview=目标概述/structure=项目结构/decisions=技术决策/quotes=用户原话/ops=部署与数据/todo=进行中。
 - memory_remember.param.goal: 话题目标句（level=topic 建议填，如"完成 hakimem 双库引擎"）。
-- memory_remember.param.importance: 重要性（数字即可，不设上限；软引导 1-4：4=致命红线/健康安全，3=用户强调/全局适用，2=用户决策抽象总结，1=琐碎）。
+- memory_remember.param.importance: 重要性（数字即可，不设上限；默认 1 或 2，3 及以上是稀有档且免除时间衰减，标高等于永久霸榜：4=致命红线/安全隐私/财产损失，3=极重要长期硬约束，2=用户决策/重要经验/全局规则，1=普通事实与进度，勿虚标）。
 - memory_remember.param.corrected: 是否为用户纠正的内容（level=lesson 时）。
-- memory_remember.param.keywords: 手动指定关键词（反思/dream 轮要求提取 8-13 个内容词；不传则自动 bigram 提取）。JSON 数组或逗号分隔字符串均可：例如 ["登录", "鉴权"] 或 "登录, 鉴权"。
+- memory_remember.param.keywords: 可选，手动指定关键词（建议填 8-13 个检索关键词；不传则自动提取）。提供时请传 JSON 字符串数组，如 ["登录", "鉴权"]。
 - memory_remember.param.scope: 可选存储位置覆盖（auto=默认按规则自动分流 / workspace=强制当前工作区库 / global=强制跨工作区全局库）。
 
 ### memory_search
@@ -19,7 +19,7 @@
 - memory_search.param.query: 检索关键词/句子（必填，不能为空；例："记忆插件 部署"）。
 - memory_search.param.level: 限定层级，逗号多选：fact/lesson/topic/rules/project/soul/user（默认 fact,lesson,topic,rules）。
 - memory_search.param.project: 按项目名过滤（逗号多选，OR 语义，如 "dsh,hakimem"；"全局"/未标记条目天然包含）。
-- memory_search.param.status: 按状态过滤（逗号多选：active/archived/stale/all；默认 active，todo 类的 stale 视为已完成参与；含 all=不过滤）。
+- memory_search.param.status: 按状态过滤（逗号多选：active/archived/stale/all；默认不含 archived，翻历史或恢复请传 status="all"；todo 类的 stale 视为已完成参与）。
 - memory_search.param.days: 只看最近 N 天创建的条目（按创建时间）。
 - memory_search.param.k: 返回条数上限（1-50，默认 10）。
 - memory_search.param.content_max: 每条内容截断长度，0=全文（默认 300）。
@@ -40,14 +40,14 @@
 
 ### memory_update
 
-- memory_update.description: 更新记忆库中某条记忆（内容/重要性/状态/项目归属/话题目标句/关键词等），自动路由回原所属库。 status 取值：active / stale（完结：todo 完成、话题达成目标 → stale 视为 done）/ archived（删除，过时作废/重复/被替代的条目）。
+- memory_update.description: 更新记忆库中某条记忆（内容/重要性/状态/项目归属/话题目标句/关键词等），自动路由回原所属库。 status 取值：active / stale（完结：todo 完成、话题达成目标 → stale 视为 done）/ archived（失效归档：不参与默认检索与注入，内容保留可查可恢复；用于过时/错误/重复/被替代条目）。
 - memory_update.param.id: 记忆 id。
 - memory_update.param.content: 新内容（topic 重写时用：起因经过发展结果 ≤300 字）。
 - memory_update.param.status: 新状态。
-- memory_update.param.importance: 新重要性（数字即可，不设上限；软引导 1-4）。
+- memory_update.param.importance: 新重要性（默认 1-2，3+ 是免衰减稀有档；发现不致命却虚标为 3+ 的条目应降回 2）。
 - memory_update.param.goal: 新目标句（topic）。
 - memory_update.param.project: 新项目名（project/fact/lesson/rules/topic）；全局信息填"全局"；多个项目用英文逗号分隔；传空字符串 = 清空归属（未标记）。
-- memory_update.param.keywords: 手动指定关键词（发现不准时主动修正/补充；不传或空数组 = 不更新关键词）。JSON 数组或逗号分隔字符串均可。
+- memory_update.param.keywords: 手动指定关键词（发现不准时主动修正/补充；不传或空数组 = 不更新关键词）。请传 JSON 字符串数组，如 ["登录", "鉴权"]。
 
 ### memory_project
 

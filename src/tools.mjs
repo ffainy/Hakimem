@@ -405,7 +405,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         markSearched(conversationId, hits.map((h) => h.id), store.home)
 
         const reordered = [...hits].sort((a, b) => (a.updated_at ?? 0) - (b.updated_at ?? 0))
-        const baseNote = '如果冲突，以最新的为准。时间戳较旧的条目可作为事情发展过程的参考。'
+        const baseNote = '若多条记忆互相冲突，先结合事实判断哪条已过时（时间戳仅作参考）；无法判断时请保留两条并交由用户确认。'
         const note =
           hits.length === 0 && !explicitLevels
             ? `${baseNote}本次零命中：默认检索范围是 fact/lesson/topic/rules，soul 与 user 层不参与默认检索（要查它们请显式传 level="soul,user"）；若工作区未信任或尚未写入记忆，也可能只检索了全局库。`

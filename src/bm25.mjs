@@ -157,6 +157,30 @@ function makeHitKeep(stopwords, lang = 'zh') {
   return (ts) => ts.filter((t) => t.length >= 2 && !/^\d{1,2}$/.test(t) && !ZH_HIT_STOPWORDS.has(t) && !expanded.has(t))
 }
 
+/**
+ * 标识符关键词是否整词出现在用户消息里（#140）。
+ * 含 ASCII 字母或数字的关键词（型号7 / X7 / db_id / 3081）且非 1~2 位纯数字/2 字母英文虚词，
+ * 左右均不为 `[a-z0-9_]` 时视为强信号放行。
+ */
+export function identifierInQuery(keyword, query) {
+  const k = String(keyword ?? '').trim().toLowerCase()
+  if (k.length < 2) return false
+  if (!/[a-z0-9]/.test(k)) return false
+  if (/^\d{1,2}$/.test(k)) return false
+  if (k.length === 2 && /^[a-z]{2}$/.test(k) && EN_STOPWORDS.has(k)) return false
+  const hay = String(query ?? '').toLowerCase()
+  let from = 0
+  while (from <= hay.length - k.length) {
+    const i = hay.indexOf(k, from)
+    if (i < 0) return false
+    const before = i === 0 ? '' : hay[i - 1]
+    const after = i + k.length >= hay.length ? '' : hay[i + k.length]
+    if (!/[a-z0-9_]/.test(before) && !/[a-z0-9_]/.test(after)) return true
+    from = i + 1
+  }
+  return false
+}
+
 function docText(d) {
   return [d.title ?? '', d.content, ...(d.keywords ?? [])].join(' ')
 }
@@ -310,12 +334,17 @@ export function keywordHitScore(query, docs, opts = {}) {
     let pass
     if (kws.length > 0) {
       let kwHit = 0
+      let anyIdHit = false
       for (const kw of kws) {
+        if (identifierInQuery(kw, query)) {
+          anyIdHit = true
+          break
+        }
         const ts = kwTokensOf(kw)
         if (ts.length === 0) continue
         if (ts.some((t) => qTf.has(t))) kwHit++
       }
-      pass = kwHit >= 2 || anyLong
+      pass = anyIdHit || kwHit >= 2 || anyLong
     } else {
       pass = overlap >= 2 || anyLong
     }

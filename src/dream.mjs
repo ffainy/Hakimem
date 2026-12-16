@@ -51,7 +51,7 @@ export function prepareDream(store, wsRoot, conversationId) {
   const lbl = (key, params) => fillTemplate(keyedValue('labels', key, lang), params)
   const session = readSession(conversationId, store.home)
   const seen = new Set([...readSeenSet(conversationId, store.home), ...session.written])
-  const allRows = store.listAcrossDbs(LEVELS, { scope: 'all', wsRoot, statusMode: 'all' })
+  const allRows = store.listAcrossDbs(LEVELS, { scope: 'all', wsRoot, statusMode: 'single', singleStatus: 'active' })
 
   const reviewCutoff = store.config.rulesReviewDays > 0
     ? Date.now() - store.config.rulesReviewDays * 86_400_000

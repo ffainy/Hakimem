@@ -20,14 +20,14 @@
 ## 二、常用记忆工具约定
 
 - Antigravity 中直调（eager）工具名为 `mcp_Hakimem_memory_memory_remember` / `memory_search` / `memory_read` / `memory_update` / `memory_project`；延迟加载（lazy）工具 `memory_find_similar` / `memory_dream` / `memory_status` 通过 `call_mcp_tool`（`ServerName: "Hakimem_memory"`）调用（`ServerName` 与工具前缀随插件目录名大小写，本机为 `Hakimem_memory`）。
-- `memory_remember`：写新记忆（必填 `content`、`project`、`importance`，建议填 8–13 个 `keywords`；`soul`/`user`/全局信息 `project` 填 `"全局"`）。**用户介绍设计思路/框架/决策理由时，务必保留用户原话措辞。** 高度重复条目会自动去重合并。
-- `memory_search`：关键词检索（BM25 × 艾宾浩斯近期权重，默认联合双库搜 `fact,lesson,topic,rules`）。`query` 必填，不可空查。
+- `memory_remember`：写新记忆（必填 `content`、`project`、`importance`，建议填 8–13 个 JSON 数组形式的 `keywords`，不传可自动提取；`soul`/`user`/全局信息 `project` 填 `"全局"`）。**用户介绍设计思路/框架/决策理由时，务必保留用户原话措辞。** 高度重复条目会自动去重合并。
+- `memory_search`：关键词检索（BM25 × 艾宾浩斯近期权重，默认联合双库搜 `fact,lesson,topic,rules`，不含已归档条目；翻历史或恢复请传 `status="all"`）。`query` 必填，不可空查；若结果互相冲突，先判事实对错，判不清时保留并请用户确认，勿盲目按时间覆盖。
 - `memory_project`：查看某项目的完整全景（`project` 参数必填）；处理具体项目任务前优先调用一次。
-- `memory_read` / `memory_update` / `memory_find_similar`：按 ID 跨双库精读、更新或查重；`status` 取值 `active` / `stale`（todo 完成或话题完结）/ `archived`（作废/过时/被替代）。
+- `memory_read` / `memory_update` / `memory_find_similar`：按 ID 跨双库精读、更新或查重；`status` 取值 `active` / `stale`（todo 完成或话题完结）/ `archived`（失效归档：不参与默认检索与注入，内容保留可查可恢复）。
 - `memory_dream` / `memory_status`：用于 `/dream` 三轮整理或检查双库状态与即时备份。
 
 ## 三、写作与检索质量准则
 
-1. **keywords 准则**：反向思考「用户在什么词出现时希望召回这条记忆」，提取 8–13 个核心实体、专有名词与语义词，不要拿项目名当关键词。
-2. **importance 软引导**：`4`=致命红线/安全健康；`3`=用户强调/全局通用规则；`2`=用户决策抽象总结；`1`=琐碎原子事实与普通进度（勿虚标）。
+1. **keywords 准则**：反向思考「用户在什么词出现时希望召回这条记忆」，提取 8–13 个核心实体、专有名词与语义词（传 JSON 字符串数组），不要拿项目名当关键词。
+2. **importance 软引导**：默认 `1` 或 `2`；**`3` 及以上是免除时间衰减的稀有档**（标高等于永久霸榜，发现虚标应降回 `2`）：`4`=致命红线/安全隐私/财产损失；`3`=极重要长期硬约束；`2`=用户决策/重要经验/全局规则；`1`=琐碎原子事实与普通进度（勿虚标）。
 3. **详情回溯**：记忆库找不到细节时，可直接结合记忆线索检索 Antigravity 对话记录（`<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`）。

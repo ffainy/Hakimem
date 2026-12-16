@@ -19,6 +19,7 @@ try {
 }
 
 const store = new HakimemStore()
+store.startIdleSweeper({ maxIdleMs: 5 * 60_000, intervalMs: 60_000 })
 let server = null
 const tools = createMemoryTools(store, {
   getRoots: () => server?.getRoots() ?? [],
