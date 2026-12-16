@@ -106,6 +106,18 @@ function appendEditEvent(existing, event) {
   return events.join('; ')
 }
 
+function normalizeIdList(raw) {
+  return [...new Set(normalizeKeywords(raw))]
+}
+
+function appendRefutedBy(existing, newId) {
+  const parts = typeof existing === 'string' && existing.trim()
+    ? existing.split(',').map((s) => s.trim()).filter(Boolean)
+    : []
+  if (!parts.includes(newId)) parts.push(newId)
+  return parts.join(',')
+}
+
 function filterSearchable(rows, { project, status, days }, lang) {
   return rows.filter((r) => {
     if (project && project.length > 0 && !project.some((p) => projectCovers(r.project, p, lang))) return false
@@ -193,6 +205,10 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
             anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }],
             description: T('memory_remember.param.keywords'),
           },
+          replaces: {
+            anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }],
+            description: T('memory_remember.param.replaces'),
+          },
           scope: { type: 'string', enum: ['auto', 'workspace', 'global'], default: 'auto', description: T('memory_remember.param.scope') },
         },
       },
@@ -271,6 +287,8 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           firstCreateNotice = `\n\n${resolveSlotText('first-create-notice', { dbPath }, lang)}`
         }
 
+        let selfId
+        let receipt
         if (merged) {
           const patch = {
             content,
@@ -286,23 +304,68 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           markWritten(conversationId, [merged.id], store.home)
           const after = db.findById(merged.id)?.row
           const kwText = (after?.keywords ?? keywords).join(' / ')
-          return `✅ 已合并到已有条目（${targetScope} | ${level}，id=${merged.id}）。项目：${after?.project ?? project}。关键词：${kwText}。无需重复调用本工具。${dfHint ? ` ${dfHint}` : ''}${firstCreateNotice}`
+          selfId = merged.id
+          receipt = `✅ 已合并到已有条目（${targetScope} | ${level}，id=${merged.id}）。项目：${after?.project ?? project}。关键词：${kwText}。无需重复调用本工具。`
+        } else {
+          const row = db.insert({
+            level,
+            content,
+            project,
+            subcategory,
+            goal,
+            importance,
+            corrected,
+            keywords,
+            source_session: conversationId,
+            editHistory_infoFrom: editTag,
+          })
+          markWritten(conversationId, [row.id], store.home)
+          selfId = row.id
+          receipt = `✅ 记忆已写入（${targetScope} | ${level}，id=${row.id}）。项目：${row.project ?? project}。关键词：${row.keywords.join(' / ')}。无需重复调用本工具。`
         }
 
-        const row = db.insert({
-          level,
-          content,
-          project,
-          subcategory,
-          goal,
-          importance,
-          corrected,
-          keywords,
-          source_session: conversationId,
-          editHistory_infoFrom: editTag,
-        })
-        markWritten(conversationId, [row.id], store.home)
-        return `✅ 记忆已写入（${targetScope} | ${level}，id=${row.id}）。项目：${row.project ?? project}。关键词：${row.keywords.join(' / ')}。无需重复调用本工具。${dfHint ? ` ${dfHint}` : ''}${firstCreateNotice}`
+        const archivedIds = []
+        const replacesMissing = []
+        const replacesBlocked = []
+        const replaceTargets = normalizeIdList(args?.replaces)
+        if (replaceTargets.length > 0) {
+          const archiveTag = `jot-archive-${shortSid(conversationId)}-turn(${Math.max(1, sessionState.turnSeq)})`
+          for (const rawId of replaceTargets) {
+            const refMatches = store.findByIdAll(rawId, wsRoot)
+            if (refMatches.length !== 1) {
+              replacesMissing.push(rawId)
+              continue
+            }
+            const target = refMatches[0]
+            if (target.row.id === selfId) continue
+            if (targetScope === 'workspace' && target.scope === 'global') {
+              replacesBlocked.push(rawId)
+              continue
+            }
+            const refPatch = {}
+            if (target.row.status !== 'archived') {
+              refPatch.status = 'archived'
+              refPatch.refuted_by = appendRefutedBy(target.row.refuted_by, selfId)
+              refPatch.editHistory = appendEditEvent(target.row.editHistory_infoFrom, archiveTag)
+            } else if (!target.row.refuted_by) {
+              refPatch.refuted_by = selfId
+            }
+            if (Object.keys(refPatch).length > 0 && target.db.update(target.level, target.row.id, refPatch)) {
+              archivedIds.push(target.row.id)
+            }
+          }
+        }
+
+        const replaceParts = []
+        if (archivedIds.length > 0) replaceParts.push(`已自动归档被取代的旧条目：${archivedIds.join('、')}。`)
+        if (replacesMissing.length > 0) {
+          replaceParts.push(`⚠️ 以下 replaces id 未找到或前缀有歧义（未做猜测，请用完整 id 处理）：${replacesMissing.join('、')}。`)
+        }
+        if (replacesBlocked.length > 0) {
+          replaceParts.push(`⚠️ 跨库保护：工作区写入不能自动归档全局记忆（${replacesBlocked.join('、')}），如需取代全局条目请写入全局库或单独调用 memory_update。`)
+        }
+        const replaceSuffix = replaceParts.length > 0 ? ` ${replaceParts.join(' ')}` : ''
+        return `${receipt}${replaceSuffix}${dfHint ? ` ${dfHint}` : ''}${firstCreateNotice}`
       },
     },
 
@@ -421,7 +484,8 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           const scopePrefix = row?.scope === 'global' ? 'global' : 'ws'
           const proj = `${scopePrefix} | ${projectLabel(row?.project ?? null, lang)} : ${h.level}`
           const rel = relativeTime(h.updated_at ?? null, lang)
-          lines.push(`[${proj}] [${h.id}] [${rel}] 关于：${about}`)
+          const refutedTag = row?.refuted_by ? `（已被 ${row.refuted_by} 取代）` : ''
+          lines.push(`[${proj}] [${h.id}] [${rel}] 关于：${about}${refutedTag}`)
           if (explain && h.explain) {
             lines.push(
               `  bm25=${h.explain.bm25} importance=${h.explain.importance} recencyWeight=${h.explain.recencyWeight} status=${row?.status ?? 'active'} score=${Math.round(h.score * 1000) / 1000}`,
@@ -462,6 +526,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         if (row.project) parts.push(`项目：${row.project}`)
         if (row.subcategory) parts.push(`子类：${row.subcategory}`)
         if (row.goal) parts.push(`目标：${row.goal}`)
+        if (row.refuted_by) parts.push(`已被取代：${row.refuted_by}`)
         if (row.keywords.length > 0) parts.push(`关键词：${row.keywords.join(', ')}`)
         parts.push(`最后更新：${formatIsoSafe(row.updated_at)} [${relativeTime(row.updated_at, lang)}]`)
         if (row.last_verified_at) {
@@ -492,6 +557,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
             anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }],
             description: T('memory_update.param.keywords'),
           },
+          refuted_by: { type: 'string', description: T('memory_update.param.refuted_by') },
         },
       },
       async execute(args) {
@@ -521,6 +587,26 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         }
         const kw = normalizeKeywords(args?.keywords)
         if (kw.length > 0) patch.keywords = kw
+        if (typeof args?.refuted_by === 'string') {
+          const rawRef = args.refuted_by.trim()
+          if (rawRef === '') {
+            patch.refuted_by = null
+          } else {
+            const refMatches = store.findByIdAll(rawRef, wsRoot)
+            if (refMatches.length !== 1) {
+              throw new Error(
+                `memory_update: refuted_by "${rawRef}" ${refMatches.length === 0 ? '没有匹配的记忆' : `命中 ${refMatches.length} 条（歧义）`}，请用完整 id 指向取代它的那条记忆`,
+              )
+            }
+            if (refMatches[0].row.id === found.row.id) {
+              throw new Error('memory_update: refuted_by 不能指向自己')
+            }
+            if (found.scope === 'global' && refMatches[0].scope === 'workspace') {
+              throw new Error('memory_update: 全局记忆的 refuted_by 不能指向工作区记忆，请先将取代结论写入全局库')
+            }
+            patch.refuted_by = refMatches[0].row.id
+          }
+        }
 
         if (Object.keys(patch).length === 0) {
           return `✅ 无字段变更（${found.scope} | ${found.level} ${found.row.id}）。`

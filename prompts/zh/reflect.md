@@ -5,7 +5,7 @@
 
 请回顾你的聊天历史。
 
-【一】从上次【记忆反思任务】，到现在，中间这么多轮次里，有值得跨会话记住的新记忆吗？使用 `memory_remember`（Antigravity 直调工具名 `mcp_Hakimem_memory_memory_remember`）添加新记忆条目。
+【一】从上次【记忆反思任务】，到现在，中间这么多轮次里，有值得跨会话记住的新记忆吗？使用 `memory_remember`（Antigravity 直调工具名 `mcp_Hakimem_memory_memory_remember`）添加新记忆条目；**若新建记忆取代了某条旧记忆，请直接传入 `replaces` 参数顺手归档旧条目**。
 1. 当前记忆库中已有的 project：{projectList}。你认为是否有新的 project 需要添加？ → 请添加新 project 的记忆。
 2. 是否存在被用户纠正？被用户表扬？是否踩了什么坑，最后又是如何解决的？你要将这些存入 lesson 记忆。
 - 犯的错误要记，自己的优秀表现也要记，踩的坑要记，最后如何聪明地解决了问题也要记。
