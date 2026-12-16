@@ -10,7 +10,7 @@ import { HakimemStore } from '../src/store.mjs'
 import { createMemoryTools } from '../src/tools.mjs'
 import { McpStdioServer } from '../src/mcp-stdio.mjs'
 
-let version = '0.1.0'
+let version = '0.2.0'
 try {
   const pkg = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
   if (typeof pkg.version === 'string') version = pkg.version

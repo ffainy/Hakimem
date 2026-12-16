@@ -1,6 +1,6 @@
 {
   "name": "hakimem",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Antigravity native global cross-workspace memory plugin inspired by meow-memory",
   "type": "module",
   "license": "MIT",
