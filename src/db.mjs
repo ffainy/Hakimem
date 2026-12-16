@@ -28,6 +28,8 @@ const COMMON_COLS = `
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   last_accessed_at INTEGER,
+  last_verified_at INTEGER,
+  refuted_by TEXT,
   editHistory_infoFrom TEXT
 `
 
@@ -76,21 +78,50 @@ export function projectLabel(field, lang = 'zh') {
   return projectList(field, lang).join('/')
 }
 
+export function normalizeTimestamp(raw, fallback = null) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? Math.trunc(raw) : fallback
+  if (typeof raw === 'string') {
+    const t = raw.trim()
+    if (!t) return fallback
+    if (/^-?\d+(\.\d+)?$/.test(t)) {
+      const n = Number(t)
+      return Number.isFinite(n) ? Math.trunc(n) : fallback
+    }
+    const isoLike = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(t)
+      ? `${t.replace(' ', 'T')}Z`
+      : t
+    const parsed = Date.parse(isoLike)
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback
+  }
+  return fallback
+}
+
+export function formatIsoSafe(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '—'
+  try {
+    return new Date(ms).toISOString()
+  } catch {
+    return '—'
+  }
+}
+
 export function formatLocalTime(ms) {
-  if (!ms) return ''
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return ''
   const d = new Date(ms)
+  if (Number.isNaN(d.getTime())) return ''
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function relativeTime(ms, lang = 'zh') {
-  if (!ms) return keyedValue('labels', 'time.none', lang)
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return keyedValue('labels', 'time.none', lang)
   const diff = Date.now() - ms
   if (diff < 60_000) return keyedValue('labels', 'time.justNow', lang)
   if (diff < 3600_000) return fillTemplate(keyedValue('labels', 'time.minutes', lang), { n: String(Math.floor(diff / 60_000)) })
   if (diff < 86_400_000) return fillTemplate(keyedValue('labels', 'time.hours', lang), { n: String(Math.floor(diff / 3600_000)) })
   if (diff < 30 * 86_400_000) return fillTemplate(keyedValue('labels', 'time.days', lang), { n: String(Math.floor(diff / 86_400_000)) })
-  return new Date(ms).toISOString().slice(0, 10)
+  const iso = formatIsoSafe(ms)
+  return iso === '—' ? keyedValue('labels', 'time.none', lang) : iso.slice(0, 10)
 }
 
 /**
@@ -177,21 +208,95 @@ export class MemoryDb {
   }
 
   #upgrade() {
-    for (const level of LEVELS) {
-      const cols = new Set(this.p(`PRAGMA table_info(${level})`).all().map((c) => c.name))
-      if (cols.has('dream_at')) {
-        this.db.exec(`UPDATE ${level} SET updated_at = MAX(COALESCE(updated_at, 0), COALESCE(dream_at, 0)) WHERE dream_at IS NOT NULL`)
-        this.db.exec(`ALTER TABLE ${level} DROP COLUMN dream_at`)
+    const addColumnIfMissing = (table, colDef) => {
+      try {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${colDef}`)
+      } catch (err) {
+        if (!/duplicate column name/i.test(String(err?.message ?? err))) throw err
       }
-      if (level === 'project' && !cols.has('subcategory')) {
-        this.db.exec('ALTER TABLE project ADD COLUMN subcategory TEXT')
+    }
+
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const nowFallback = Date.now()
+      for (const level of LEVELS) {
+        let cols = new Set(this.db.prepare(`PRAGMA table_info(${level})`).all().map((c) => c.name))
+        if (cols.has('dream_at')) {
+          this.db.exec(`UPDATE ${level} SET updated_at = MAX(COALESCE(updated_at, 0), COALESCE(dream_at, 0)) WHERE dream_at IS NOT NULL`)
+          this.db.exec(`ALTER TABLE ${level} DROP COLUMN dream_at`)
+        }
+        if (level === 'project' && !cols.has('subcategory')) {
+          addColumnIfMissing('project', 'subcategory TEXT')
+        }
+        if (level === 'topic' && !cols.has('project')) {
+          addColumnIfMissing('topic', 'project TEXT')
+        }
+        if (!cols.has('editHistory_infoFrom')) {
+          addColumnIfMissing(level, 'editHistory_infoFrom TEXT')
+        }
+
+        // 规范化历史文本/浮点时间戳，避免后续整型强转截断或格式化抛错
+        const dirtyRows = this.db
+          .prepare(
+            `SELECT id, created_at, updated_at, last_accessed_at FROM ${level}
+             WHERE typeof(created_at) != 'integer' OR typeof(updated_at) != 'integer'
+             OR (last_accessed_at IS NOT NULL AND typeof(last_accessed_at) != 'integer')`,
+          )
+          .all()
+        if (dirtyRows.length > 0) {
+          const fixStmt = this.db.prepare(
+            `UPDATE ${level} SET created_at = ?, updated_at = ?, last_accessed_at = ? WHERE id = ?`,
+          )
+          for (const r of dirtyRows) {
+            const created = normalizeTimestamp(r.created_at, nowFallback)
+            const updated = normalizeTimestamp(r.updated_at, created)
+            const accessed = r.last_accessed_at == null ? null : normalizeTimestamp(r.last_accessed_at, null)
+            fixStmt.run(created, updated, accessed, r.id)
+          }
+        }
+
+        cols = new Set(this.db.prepare(`PRAGMA table_info(${level})`).all().map((c) => c.name))
+        if (!cols.has('last_verified_at')) {
+          addColumnIfMissing(level, 'last_verified_at INTEGER')
+          this.db.exec(`UPDATE ${level} SET last_verified_at = CAST(updated_at AS INTEGER) WHERE last_verified_at IS NULL`)
+          const bad = this.db
+            .prepare(`SELECT COUNT(*) AS n FROM ${level} WHERE last_verified_at IS NOT NULL AND typeof(last_verified_at) != 'integer'`)
+            .get()
+          if (Number(bad?.n ?? 0) > 0) {
+            throw new Error(`MemoryDb.#upgrade: ${level}.last_verified_at 回填类型校验失败`)
+          }
+        }
+        if (!cols.has('refuted_by')) {
+          addColumnIfMissing(level, 'refuted_by TEXT')
+        }
       }
-      if (level === 'topic' && !cols.has('project')) {
-        this.db.exec('ALTER TABLE topic ADD COLUMN project TEXT')
+
+      const dirtyWindows = this.db
+        .prepare(
+          `SELECT session_id, last_event_time, last_dream_time FROM windows
+           WHERE (last_event_time IS NOT NULL AND typeof(last_event_time) != 'integer')
+           OR (last_dream_time IS NOT NULL AND typeof(last_dream_time) != 'integer')`,
+        )
+        .all()
+      if (dirtyWindows.length > 0) {
+        const fixWin = this.db.prepare(
+          'UPDATE windows SET last_event_time = ?, last_dream_time = ? WHERE session_id = ?',
+        )
+        for (const w of dirtyWindows) {
+          const ev = w.last_event_time == null ? null : normalizeTimestamp(w.last_event_time, null)
+          const dr = w.last_dream_time == null ? null : normalizeTimestamp(w.last_dream_time, null)
+          fixWin.run(ev, dr, w.session_id)
+        }
       }
-      if (!cols.has('editHistory_infoFrom')) {
-        this.db.exec(`ALTER TABLE ${level} ADD COLUMN editHistory_infoFrom TEXT`)
+
+      this.db.exec('COMMIT')
+    } catch (err) {
+      try {
+        this.db.exec('ROLLBACK')
+      } catch {
+        /* ignore */
       }
+      throw err
     }
   }
 
@@ -201,6 +306,10 @@ export class MemoryDb {
 
   insert(row) {
     const now = Date.now()
+    const createdAt = normalizeTimestamp(row.created_at, now)
+    const updatedAt = normalizeTimestamp(row.updated_at, createdAt)
+    const lastAccessedAt = row.last_accessed_at == null ? null : normalizeTimestamp(row.last_accessed_at, null)
+    const lastVerifiedAt = row.last_verified_at == null ? null : normalizeTimestamp(row.last_verified_at, null)
     const full = {
       id: row.id ?? newId(now),
       level: row.level,
@@ -215,9 +324,11 @@ export class MemoryDb {
       goal: row.goal ?? null,
       source_session: row.source_session ?? null,
       hit_count: row.hit_count ?? 0,
-      created_at: row.created_at ?? now,
-      updated_at: row.updated_at ?? now,
-      last_accessed_at: row.last_accessed_at ?? null,
+      created_at: createdAt,
+      updated_at: updatedAt,
+      last_accessed_at: lastAccessedAt,
+      last_verified_at: lastVerifiedAt,
+      refuted_by: row.refuted_by ?? null,
       editHistory_infoFrom: row.editHistory_infoFrom ?? null,
     }
     const extraCols = [
@@ -234,10 +345,11 @@ export class MemoryDb {
     ]
     const colsSql = [
       'id', 'title', 'content', 'importance', 'keywords', 'status',
-      'source_session', 'hit_count', 'created_at', 'updated_at', 'last_accessed_at', 'editHistory_infoFrom',
+      'source_session', 'hit_count', 'created_at', 'updated_at', 'last_accessed_at',
+      'last_verified_at', 'refuted_by', 'editHistory_infoFrom',
       ...extraCols,
     ].join(', ')
-    const placeholders = new Array(12 + extraVals.length).fill('?').join(', ')
+    const placeholders = new Array(14 + extraVals.length).fill('?').join(', ')
     this.p(`INSERT INTO ${full.level} (${colsSql}) VALUES (${placeholders})`).run(
       full.id,
       full.title,
@@ -250,6 +362,8 @@ export class MemoryDb {
       full.created_at,
       full.updated_at,
       full.last_accessed_at,
+      full.last_verified_at,
+      full.refuted_by,
       full.editHistory_infoFrom,
       ...extraVals,
     )
@@ -276,6 +390,17 @@ export class MemoryDb {
   }
 
   update(level, id, patch) {
+    let targetId = id
+    if (id.length < 36) {
+      const matches = this.p(`SELECT id FROM ${level} WHERE id LIKE ?`).all(`${id}%`)
+      if (matches.length !== 1) return false
+      targetId = matches[0].id
+    }
+    const existing = this.p(
+      `SELECT content, title, status${level === 'topic' ? ', goal' : ''} FROM ${level} WHERE id = ?`,
+    ).get(targetId)
+    if (!existing) return false
+
     const sets = []
     const args = []
     const push = (col, val) => {
@@ -293,16 +418,17 @@ export class MemoryDb {
     }
     if (patch.subcategory !== undefined && level === 'project') push('subcategory', patch.subcategory)
     if (patch.goal !== undefined && level === 'topic') push('goal', patch.goal)
+    if (patch.refuted_by !== undefined) push('refuted_by', patch.refuted_by)
     if (patch.editHistory !== undefined) push('editHistory_infoFrom', patch.editHistory)
     if (sets.length === 0) return false
-    push('updated_at', Date.now())
 
-    let targetId = id
-    if (id.length < 36) {
-      const matches = this.p(`SELECT id FROM ${level} WHERE id LIKE ?`).all(`${id}%`)
-      if (matches.length !== 1) return false
-      targetId = matches[0].id
-    }
+    const contentChanged =
+      (patch.content !== undefined && patch.content !== existing.content) ||
+      (patch.title !== undefined && patch.title !== existing.title) ||
+      (level === 'topic' && patch.goal !== undefined && patch.goal !== existing.goal) ||
+      (patch.status !== undefined && patch.status !== existing.status)
+    if (contentChanged) push('updated_at', Date.now())
+
     const res = this.p(`UPDATE ${level} SET ${sets.join(', ')} WHERE id = ?`).run(...args, targetId)
     return res.changes > 0
   }
@@ -385,10 +511,24 @@ export class MemoryDb {
     return out
   }
 
+  stampVerified(targets, time) {
+    if (!Array.isArray(targets) || targets.length === 0) return 0
+    let n = 0
+    for (const item of targets) {
+      if (!item || !LEVELS.includes(item.level) || typeof item.id !== 'string' || !item.id) continue
+      n += this.p(
+        `UPDATE ${item.level} SET last_verified_at = MAX(COALESCE(last_verified_at, 0), ?) WHERE id = ? AND status = 'active'`,
+      ).run(time, item.id).changes
+    }
+    return n
+  }
+
   stampDream(sessionId, time) {
     let n = 0
     for (const { level, id } of this.idsBySession(sessionId)) {
-      n += this.p(`UPDATE ${level} SET updated_at = MAX(updated_at, ?) WHERE id = ?`).run(time, id).changes
+      n += this.p(
+        `UPDATE ${level} SET last_verified_at = MAX(COALESCE(last_verified_at, 0), ?) WHERE id = ? AND status = 'active'`,
+      ).run(time, id).changes
     }
     return n
   }
@@ -455,9 +595,11 @@ export class MemoryDb {
       goal: r.goal == null ? null : String(r.goal),
       source_session: r.source_session == null ? null : String(r.source_session),
       hit_count: Number(r.hit_count ?? 0),
-      created_at: Number(r.created_at),
-      updated_at: Number(r.updated_at),
-      last_accessed_at: r.last_accessed_at == null ? null : Number(r.last_accessed_at),
+      created_at: normalizeTimestamp(r.created_at, 0),
+      updated_at: normalizeTimestamp(r.updated_at, 0),
+      last_accessed_at: r.last_accessed_at == null ? null : normalizeTimestamp(r.last_accessed_at, null),
+      last_verified_at: r.last_verified_at == null ? null : normalizeTimestamp(r.last_verified_at, null),
+      refuted_by: r.refuted_by == null || String(r.refuted_by).trim() === '' ? null : String(r.refuted_by),
       editHistory_infoFrom: r.editHistory_infoFrom == null ? null : String(r.editHistory_infoFrom),
     }
   }

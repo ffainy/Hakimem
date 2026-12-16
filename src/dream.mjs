@@ -9,7 +9,7 @@ import { readSeenSet, readSession, updateSession } from './session.mjs'
 const LEVEL_ORDER = { project: 0, topic: 1, fact: 2, lesson: 3, rules: 4, soul: 5, user: 6 }
 
 function formatTime(t) {
-  return formatLocalTime(t)
+  return formatLocalTime(t) || '—'
 }
 
 function groupByProject(rows, lang = 'zh') {
@@ -31,16 +31,17 @@ function groupByProject(rows, lang = 'zh') {
     .map(([name, groupRows]) => ({ name, rows: groupRows }))
 }
 
-function formatRow(r, kwLabel, noneLabel) {
+function formatRow(r, labels) {
   const head = r.content.replace(/\s+/g, ' ').trim()
   const meta = [r.scope === 'global' ? 'global' : 'ws', r.level]
   if (r.level === 'project' && r.subcategory) meta.push(r.subcategory)
   if (r.title) meta.push(`《${r.title}》`)
   if (r.status !== 'active') meta.push(r.status)
-  meta.push(`${r.id} ${formatTime(r.updated_at)}`)
+  const verifiedStr = r.last_verified_at ? formatTime(r.last_verified_at) : labels.neverVerified
+  meta.push(`${r.id} ${labels.updatedLabel}:${formatTime(r.updated_at)} ${labels.verifiedLabel}:${verifiedStr}`)
   const kw = (r.keywords ?? []).filter((k) => typeof k === 'string' && k.length > 0)
-  const kwLine = kw.length > 0 ? kw.join(', ') : noneLabel
-  return `- [${meta.join(' ')}] ${head}\n  ${kwLabel} ${kwLine}`
+  const kwLine = kw.length > 0 ? kw.join(', ') : labels.noneLabel
+  return `- [${meta.join(' ')}] ${head}\n  ${labels.kwLabel} ${kwLine}`
 }
 
 /**
@@ -82,12 +83,19 @@ export function prepareDream(store, wsRoot, conversationId) {
   }
 
   const T = Date.now()
+  const targets = [...atomic, ...topic].map((r) => ({ scope: r.scope, level: r.level, id: r.id }))
   updateSession(conversationId, (s) => {
     s.dreamPreparedT = T
+    s.dreamTargets = targets
   }, store.home)
 
-  const kwLabel = lbl('dream.row.keywordsLabel')
-  const noneLabel = lbl('dream.row.none')
+  const rowLabels = {
+    kwLabel: lbl('dream.row.keywordsLabel'),
+    noneLabel: lbl('dream.row.none'),
+    updatedLabel: lbl('dream.row.updatedLabel'),
+    verifiedLabel: lbl('dream.row.verifiedLabel'),
+    neverVerified: lbl('dream.row.neverVerified'),
+  }
 
   const sections = []
   for (let i = 0; i < rounds.length; i++) {
@@ -110,7 +118,7 @@ export function prepareDream(store, wsRoot, conversationId) {
       const groupsText = round.groups
         .map((g) => {
           const name = g.name === '' ? lbl('dream.groupUnlabeled') : g.name
-          return `${lbl('dream.groupHeader', { name })}\n${g.rows.map((r) => formatRow(r, kwLabel, noneLabel)).join('\n')}`
+          return `${lbl('dream.groupHeader', { name })}\n${g.rows.map((r) => formatRow(r, rowLabels)).join('\n')}`
         })
         .join('\n\n')
       const listBlock = round.groups.length === 0 ? `\n${lbl('dream.topic.empty')}` : `\n\n${groupsText}`
@@ -135,9 +143,13 @@ export function prepareDream(store, wsRoot, conversationId) {
 export function finishDream(store, wsRoot, conversationId, { summary = '', changes = {}, note = '' } = {}) {
   const session = readSession(conversationId, store.home)
   const T = session.dreamPreparedT ?? Date.now()
+  const targets = Array.isArray(session.dreamTargets) ? session.dreamTargets : []
+  const hasTargets = targets.length > 0
 
   const globalDb = store.getGlobalDb()
-  const stampedGlobal = globalDb.stampDream(conversationId, T)
+  const stampedGlobal = hasTargets
+    ? globalDb.stampVerified(targets.filter((t) => t.scope === 'global'), T)
+    : globalDb.stampDream(conversationId, T)
   globalDb.logDream(summary || `dream session=${conversationId}`, { ...changes, scope: 'global', stamped: stampedGlobal }, note)
   globalDb.touchWindow(conversationId, wsRoot ?? '', T)
   globalDb.setWindowDream(conversationId, T)
@@ -145,7 +157,9 @@ export function finishDream(store, wsRoot, conversationId, { summary = '', chang
   let stampedWs = 0
   const wsDb = store.getWorkspaceDbForRead(wsRoot)
   if (wsDb) {
-    stampedWs = wsDb.stampDream(conversationId, T)
+    stampedWs = hasTargets
+      ? wsDb.stampVerified(targets.filter((t) => t.scope === 'workspace'), T)
+      : wsDb.stampDream(conversationId, T)
     wsDb.logDream(summary || `dream session=${conversationId}`, { ...changes, scope: 'workspace', stamped: stampedWs }, note)
     wsDb.touchWindow(conversationId, wsRoot, T)
     wsDb.setWindowDream(conversationId, T)
@@ -153,6 +167,7 @@ export function finishDream(store, wsRoot, conversationId, { summary = '', chang
 
   updateSession(conversationId, (s) => {
     s.dreamPreparedT = null
+    s.dreamTargets = []
   }, store.home)
 
   const backup = store.config.backupEnabled ? store.backupAll(wsRoot) : { global: false, workspace: false }

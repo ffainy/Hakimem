@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs'
 import { extractKeywords, findSimilar, jaccardSimilarity, search } from './bm25.mjs'
 import {
+  formatIsoSafe,
   globalProjectMarker,
   isGlobalProject,
   LEVELS,
@@ -462,7 +463,10 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         if (row.subcategory) parts.push(`子类：${row.subcategory}`)
         if (row.goal) parts.push(`目标：${row.goal}`)
         if (row.keywords.length > 0) parts.push(`关键词：${row.keywords.join(', ')}`)
-        parts.push(`记忆时间戳：${new Date(row.updated_at).toISOString()} [${relativeTime(row.updated_at, lang)}]`)
+        parts.push(`最后更新：${formatIsoSafe(row.updated_at)} [${relativeTime(row.updated_at, lang)}]`)
+        if (row.last_verified_at) {
+          parts.push(`上次确认：${formatIsoSafe(row.last_verified_at)} [${relativeTime(row.last_verified_at, lang)}]`)
+        }
         if (row.editHistory_infoFrom) parts.push(`editHistory: ${row.editHistory_infoFrom}`)
         parts.push('')
         parts.push(row.content)
@@ -630,7 +634,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         const res = finishDream(store, wsRoot, conversationId, {
           summary: typeof args?.summary === 'string' ? args.summary : '',
         })
-        return `✅ Dream 封存完成（T=${new Date(res.T).toISOString()}）：全局库更新 ${res.stamped.global} 条，工作区库更新 ${res.stamped.workspace} 条；增量备份 global=${res.backup.global} workspace=${res.backup.workspace}。`
+        return `✅ Dream 封存完成（T=${formatIsoSafe(res.T)}）：全局库复查确认 ${res.stamped.global} 条，工作区库复查确认 ${res.stamped.workspace} 条；增量备份 global=${res.backup.global} workspace=${res.backup.workspace}。`
       },
     },
 

@@ -43,6 +43,7 @@ function defaultSessionState() {
     reflectPending: false,
     reflectedTurnSeq: 0,
     dreamPreparedT: null,
+    dreamTargets: [],
     sessionStartedAt: null,
     firstUserAt: null,
     lastUserAt: null,
@@ -79,6 +80,18 @@ export function readSession(conversationId, home = getHakimemHome()) {
       reflectPending: raw.reflectPending === true,
       reflectedTurnSeq: Number.isFinite(raw.reflectedTurnSeq) ? Number(raw.reflectedTurnSeq) : 0,
       dreamPreparedT: Number.isFinite(raw.dreamPreparedT) ? Number(raw.dreamPreparedT) : null,
+      dreamTargets: Array.isArray(raw.dreamTargets)
+        ? raw.dreamTargets
+            .filter(
+              (x) =>
+                x &&
+                typeof x === 'object' &&
+                typeof x.scope === 'string' &&
+                typeof x.level === 'string' &&
+                typeof x.id === 'string',
+            )
+            .map((x) => ({ scope: x.scope, level: x.level, id: x.id }))
+        : [],
       sessionStartedAt: positiveFiniteOrNull(raw.sessionStartedAt),
       firstUserAt: positiveFiniteOrNull(raw.firstUserAt),
       lastUserAt: positiveFiniteOrNull(raw.lastUserAt),

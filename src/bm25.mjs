@@ -198,6 +198,15 @@ export function recencyWeight(ageMs) {
   return 0.08
 }
 
+export const ACCESS_WEIGHT = 0.25
+
+export function decayWeight(now, updatedAt, accessedAt) {
+  const wContent = recencyWeight(Math.max(0, now - updatedAt))
+  const effectiveAccess = accessedAt != null ? Math.max(updatedAt, accessedAt) : updatedAt
+  const wAccess = recencyWeight(Math.max(0, now - effectiveAccess))
+  return (1 - ACCESS_WEIGHT) * wContent + ACCESS_WEIGHT * wAccess
+}
+
 export function search(query, docs, opts = {}) {
   const k = opts.k ?? 5
   const now = opts.now === undefined ? Date.now() : opts.now
@@ -244,7 +253,7 @@ export function search(query, docs, opts = {}) {
     if (raw[di] <= 0) continue
     let w = 1
     if (now !== null && docs[di].importance < 3 && !(raw[di] >= 0.85 * maxRaw)) {
-      w = recencyWeight(now - (docs[di].last_accessed_at ?? docs[di].updated_at))
+      w = decayWeight(now, docs[di].updated_at, docs[di].last_accessed_at)
     }
     hits.push({
       id: docs[di].id,
@@ -354,7 +363,7 @@ export function keywordHitScore(query, docs, opts = {}) {
     const coverage = len > 0 ? overlap / Math.min(len, qLen) : 0
     let w = 1
     if (now !== null && docs[di].importance < 3 && !(raw[di] >= 0.85 * maxRaw)) {
-      w = recencyWeight(now - (docs[di].last_accessed_at ?? docs[di].updated_at))
+      w = decayWeight(now, docs[di].updated_at, docs[di].last_accessed_at)
     }
     const impW = 1 + (docs[di].importance - 1) * 0.25
     const titleHit = tokenize(docs[di].title ?? '', lang).some((t) => qTf.has(t))

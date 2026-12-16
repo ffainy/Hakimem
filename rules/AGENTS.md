@@ -23,7 +23,7 @@
 - `memory_remember`：写新记忆（必填 `content`、`project`、`importance`，建议填 8–13 个 JSON 数组形式的 `keywords`，不传可自动提取；`soul`/`user`/全局信息 `project` 填 `"全局"`）。**用户介绍设计思路/框架/决策理由时，务必保留用户原话措辞。** 高度重复条目会自动去重合并。
 - `memory_search`：关键词检索（BM25 × 艾宾浩斯近期权重，默认联合双库搜 `fact,lesson,topic,rules`，不含已归档条目；翻历史或恢复请传 `status="all"`）。`query` 必填，不可空查；若结果互相冲突，先判事实对错，判不清时保留并请用户确认，勿盲目按时间覆盖。
 - `memory_project`：查看某项目的完整全景（`project` 参数必填）；处理具体项目任务前优先调用一次。
-- `memory_read` / `memory_update` / `memory_find_similar`：按 ID 跨双库精读、更新或查重；`status` 取值 `active` / `stale`（todo 完成或话题完结）/ `archived`（失效归档：不参与默认检索与注入，内容保留可查可恢复）。
+- `memory_read` / `memory_update` / `memory_find_similar`：按 ID 跨双库精读、更新或查重；`status` 取值 `active` / `stale`（todo 完成或话题完结）/ `archived`（失效归档：不参与默认检索与注入，内容保留可查可恢复）。仅改写正文/标题/目标句/状态才会推进 `updated_at`（只改关键词/重要度/归属不刷新时间戳）；`/dream` 完结仅记录复查时间 `last_verified_at`。
 - `memory_dream` / `memory_status`：用于 `/dream` 三轮整理或检查双库状态与即时备份。
 
 ## 三、写作与检索质量准则

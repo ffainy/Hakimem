@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { jaccardSimilarity } from '../src/bm25.mjs'
-import { isGlobalScope, LEVELS } from '../src/db.mjs'
+import { isGlobalScope, LEVELS, normalizeTimestamp } from '../src/db.mjs'
 import { getHakimemHome, loadConfig, resolveWorkspaceRoot } from '../src/paths.mjs'
 import { HakimemStore } from '../src/store.mjs'
 
@@ -108,6 +108,9 @@ export function migrateFromDsh({ workspace, source = null, dryRun = false, works
 
       for (const r of rows) {
         summary.scanned += 1
+        const nowFallback = Date.now()
+        const createdAt = normalizeTimestamp(r.created_at, nowFallback)
+        const updatedAt = normalizeTimestamp(r.updated_at, createdAt)
         const rowObj = {
           id: String(r.id),
           level,
@@ -122,9 +125,11 @@ export function migrateFromDsh({ workspace, source = null, dryRun = false, works
           goal: r.goal == null ? null : String(r.goal),
           source_session: r.source_session == null ? null : String(r.source_session),
           hit_count: Number(r.hit_count ?? 0),
-          created_at: Number(r.created_at ?? Date.now()),
-          updated_at: Number(r.updated_at ?? Date.now()),
-          last_accessed_at: r.last_accessed_at == null ? null : Number(r.last_accessed_at),
+          created_at: createdAt,
+          updated_at: updatedAt,
+          last_accessed_at: r.last_accessed_at == null ? null : normalizeTimestamp(r.last_accessed_at, null),
+          last_verified_at: r.last_verified_at == null ? null : normalizeTimestamp(r.last_verified_at, null),
+          refuted_by: r.refuted_by == null || String(r.refuted_by).trim() === '' ? null : String(r.refuted_by),
           editHistory_infoFrom: r.editHistory_infoFrom == null ? null : String(r.editHistory_infoFrom),
         }
 

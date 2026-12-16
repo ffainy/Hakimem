@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findSimilar, identifierInQuery, jaccardSimilarity, keywordHitScore, recencyWeight, search, stemEn, tokenize } from '../src/bm25.mjs'
+import { ACCESS_WEIGHT, decayWeight, findSimilar, identifierInQuery, jaccardSimilarity, keywordHitScore, recencyWeight, search, stemEn, tokenize } from '../src/bm25.mjs'
 
 test('tokenize handles CJK bigrams and EN Porter stemming', () => {
   assert.deepEqual(tokenize('记忆系统', 'zh'), ['记忆', '忆系', '系统'])
@@ -73,4 +73,59 @@ test('identifierInQuery and keywordHitScore handle mixed/short identifiers with 
   assert.deepEqual(keywordHitScore('看看 X70 能不能过', docs, { k: 5, now }), [])
   assert.deepEqual(keywordHitScore('需要 db_id 吗', docs, { k: 5, now }).map((h) => h.id), ['id-db'])
   assert.deepEqual(keywordHitScore('做一次压力测试', docs, { k: 5, now }), [])
+})
+
+test('decayWeight applies 75% content age + 25% access age and stops stale hit self-reinforcement', () => {
+  assert.equal(ACCESS_WEIGHT, 0.25)
+  const now = 1_800_000_000_000
+  const ninetyDaysAgo = now - 90 * 86_400_000
+  const tenDaysAgo = now - 10 * 86_400_000
+
+  // 90-day old content (recency 0.15) accessed just now (recency 1.0) => 0.75*0.15 + 0.25*1.0 = 0.3625
+  assert.ok(Math.abs(decayWeight(now, ninetyDaysAgo, now) - 0.3625) < 1e-9)
+  // Freshly updated content with stale access timestamp clamps access >= updatedAt => 1.0
+  assert.equal(decayWeight(now, now, ninetyDaysAgo), 1.0)
+  // Never accessed => falls back to updatedAt
+  assert.equal(decayWeight(now, now, null), 1.0)
+
+  const docs = [
+    {
+      id: 'anchor',
+      level: 'fact',
+      title: null,
+      content: '缓存策略 本地内存 缓存策略 本地内存 缓存策略 本地内存',
+      keywords: ['缓存策略', '本地内存'],
+      importance: 1,
+      created_at: now,
+      updated_at: now,
+      last_accessed_at: null,
+    },
+    {
+      id: 'old-hot',
+      level: 'fact',
+      title: null,
+      content: '缓存策略采用本地内存 其他冗余说明词降低相关度',
+      keywords: ['缓存策略'],
+      importance: 1,
+      created_at: ninetyDaysAgo,
+      updated_at: ninetyDaysAgo,
+      last_accessed_at: now,
+    },
+    {
+      id: 'new-cold',
+      level: 'fact',
+      title: null,
+      content: '缓存策略采用本地内存 其他冗余说明词降低相关度',
+      keywords: ['缓存策略'],
+      importance: 1,
+      created_at: tenDaysAgo,
+      updated_at: tenDaysAgo,
+      last_accessed_at: null,
+    },
+  ]
+  const hits = search('缓存策略 本地内存', docs, { k: 3, now, explain: true })
+  const idxNew = hits.findIndex((h) => h.id === 'new-cold')
+  const idxOld = hits.findIndex((h) => h.id === 'old-hot')
+  assert.ok(idxNew >= 0 && idxOld >= 0 && idxNew < idxOld)
+  assert.ok(hits[idxNew].score > hits[idxOld].score)
 })

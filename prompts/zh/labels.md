@@ -25,6 +25,9 @@
 - dream.groupUnlabeled: 无项目 - 全局信息，或缺少项目标签
 - dream.row.keywordsLabel: 关键词:
 - dream.row.none: （无）
+- dream.row.updatedLabel: 最后更新
+- dream.row.verifiedLabel: 上次确认
+- dream.row.neverVerified: 从未
 - dream.topic.empty: （本组暂无已建立的 topic 记忆——回顾对话历史，如有新 topic 请按下方指导创建）
 - project.unlabeled: 未标记
 - project.header: 【项目：{name}】

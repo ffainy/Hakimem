@@ -134,6 +134,13 @@ test('MCP stdio server handles initialize, tools/list, and all 8 memory tools', 
     })
     assert.equal(simRes.result.isError, false)
 
+    const beforeDreamRead = await client.call('tools/call', {
+      name: 'memory_read',
+      arguments: { id: wsMemId },
+    })
+    const updatedBeforeMatch = beforeDreamRead.result.content[0].text.match(/最后更新：([^\s]+)/)
+    assert.ok(updatedBeforeMatch)
+
     const dreamPrep = await client.call('tools/call', {
       name: 'memory_dream',
       arguments: { action: 'prepare' },
@@ -145,6 +152,13 @@ test('MCP stdio server handles initialize, tools/list, and all 8 memory tools', 
       arguments: { action: 'finish', summary: 'test dream' },
     })
     assert.match(dreamFinish.result.content[0].text, /Dream 封存完成/)
+
+    const afterDreamRead = await client.call('tools/call', {
+      name: 'memory_read',
+      arguments: { id: wsMemId },
+    })
+    assert.match(afterDreamRead.result.content[0].text, new RegExp(`最后更新：${updatedBeforeMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    assert.match(afterDreamRead.result.content[0].text, /上次确认：/)
 
     const statusRes = await client.call('tools/call', {
       name: 'memory_status',

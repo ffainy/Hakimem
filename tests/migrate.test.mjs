@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { MemoryDb } from '../src/db.mjs'
 import { HakimemStore } from '../src/store.mjs'
 import { migrateFromDsh } from '../scripts/migrate-cli.mjs'
@@ -62,6 +63,58 @@ test('migrateFromDsh performs read-only split import and is idempotent', () => {
     assert.equal(store.getGlobalDb().count('rules'), 1)
     assert.equal(store.getWorkspaceDbForRead(ws).count('project'), 1)
     assert.equal(store.getWorkspaceDbForRead(ws).count('fact'), 1)
+    store.closeAll()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('migrateFromDsh normalizes legacy text timestamps and preserves last_verified_at / refuted_by', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hakimem-mig-ts-'))
+  const home = join(root, 'home')
+  const ws = join(root, 'repo')
+  mkdirSync(join(ws, '.git'), { recursive: true })
+  mkdirSync(join(ws, '.dsh-meow'), { recursive: true })
+  const dshDbPath = join(ws, '.dsh-meow', 'memory.db')
+
+  const src = new DatabaseSync(dshDbPath)
+  src.exec(`CREATE TABLE fact (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    content TEXT NOT NULL,
+    importance INTEGER NOT NULL DEFAULT 1,
+    keywords TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'active',
+    source_session TEXT,
+    hit_count INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    last_accessed_at INTEGER,
+    last_verified_at INTEGER,
+    refuted_by TEXT,
+    editHistory_infoFrom TEXT,
+    project TEXT
+  )`)
+  const oldId = '000001000-' + 'd'.repeat(26)
+  const newId = '000001001-' + 'e'.repeat(26)
+  src
+    .prepare(
+      `INSERT INTO fact (id, content, importance, keywords, status, created_at, updated_at, last_verified_at, refuted_by, project)
+       VALUES (?, ?, 1, '["dsh"]', 'archived', ?, ?, ?, ?, 'demo')`,
+    )
+    .run(oldId, 'old dsh fact', '2026-11-10 08:00:00', '2026-11-11 08:00:00', '2026-11-12 08:00:00', newId)
+  src.close()
+
+  try {
+    const res = migrateFromDsh({ workspace: ws, dryRun: false, home })
+    assert.equal(res.insertedWorkspace, 1)
+    const store = new HakimemStore({ home })
+    const row = store.getWorkspaceDbForRead(ws).findById(oldId)?.row
+    assert.ok(row)
+    assert.equal(row.created_at, Date.parse('2026-11-10T08:00:00Z'))
+    assert.equal(row.updated_at, Date.parse('2026-11-11T08:00:00Z'))
+    assert.equal(row.last_verified_at, Date.parse('2026-11-12T08:00:00Z'))
+    assert.equal(row.refuted_by, newId)
     store.closeAll()
   } finally {
     rmSync(root, { recursive: true, force: true })
