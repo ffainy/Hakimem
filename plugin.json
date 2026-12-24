@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "hakimem",
   "displayName": "Hakimem",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Antigravity 原生全局跨工作区记忆插件：双层 SQLite 隔离、七层记忆、首轮快照与关键词命中注入、自动反思提醒及三轮整理。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
