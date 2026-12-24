@@ -12,6 +12,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { jaccardSimilarity } from '../src/bm25.mjs'
 import { isGlobalScope, LEVELS, normalizeTimestamp } from '../src/db.mjs'
 import { getHakimemHome, loadConfig, resolveWorkspaceRoot } from '../src/paths.mjs'
+import { fillTemplate, keyedValue } from '../src/prompts.mjs'
 import { HakimemStore } from '../src/store.mjs'
 
 function parseArgs(argv) {
@@ -63,15 +64,16 @@ function parseKeywords(raw) {
 }
 
 export function migrateFromDsh({ workspace, source = null, dryRun = false, workspaceOnly = false, home = getHakimemHome() }) {
+  const config = loadConfig(home)
+  const L = (key, params) => fillTemplate(keyedValue('labels', key, config.promptLang), params)
   const wsRoot = resolveWorkspaceRoot({ explicitWorkspace: workspace, cwd: workspace })
-  if (!wsRoot) throw new Error('无法识别有效工作区目录。')
+  if (!wsRoot) throw new Error(L('cli.migrate.error.invalidWorkspace'))
 
   const srcPath = source ? resolve(source) : join(wsRoot, '.dsh-meow', 'memory.db')
   if (!existsSync(srcPath)) {
-    throw new Error(`未找到源库文件：${srcPath}`)
+    throw new Error(L('cli.migrate.error.sourceNotFound', { path: srcPath }))
   }
 
-  const config = loadConfig(home)
   const store = new HakimemStore({ home, config })
   const { db: srcDb, cleanup } = openSourceReadOnly(srcPath)
 

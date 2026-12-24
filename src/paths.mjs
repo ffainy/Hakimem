@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolvePromptLang } from './i18n.mjs'
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const WORKSPACE_DATA_DIR = '.hakimem'
@@ -127,15 +128,20 @@ export function atomicWriteFile(targetPath, content) {
 /**
  * 读取用户配置（缺失或畸形时安全回退默认配置）。
  */
-export function loadConfig(home = getHakimemHome()) {
+export function loadConfig(home = getHakimemHome(), env = process.env) {
+  const withDefaults = (rawLang) => ({
+    ...DEFAULT_CONFIG,
+    promptLang: resolvePromptLang(rawLang, env),
+    hitStopwords: [],
+  })
   const file = configPath(home)
-  if (!existsSync(file)) return { ...DEFAULT_CONFIG, hitStopwords: [] }
+  if (!existsSync(file)) return withDefaults(DEFAULT_CONFIG.promptLang)
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'))
-    if (!raw || typeof raw !== 'object') return { ...DEFAULT_CONFIG, hitStopwords: [] }
+    if (!raw || typeof raw !== 'object') return withDefaults(DEFAULT_CONFIG.promptLang)
     const rawMode = typeof raw.reflectMode === 'string' ? raw.reflectMode.trim().toLowerCase() : ''
     return {
-      promptLang: typeof raw.promptLang === 'string' && raw.promptLang.trim() ? raw.promptLang.trim() : DEFAULT_CONFIG.promptLang,
+      promptLang: resolvePromptLang(raw.promptLang, env),
       hitTopK: Number.isFinite(raw.hitTopK) && raw.hitTopK > 0 ? Math.round(raw.hitTopK) : DEFAULT_CONFIG.hitTopK,
       titleMax: Number.isFinite(raw.titleMax) && raw.titleMax > 0 ? Math.round(raw.titleMax) : DEFAULT_CONFIG.titleMax,
       profileMax: Number.isFinite(raw.profileMax) && raw.profileMax >= 0 ? Math.round(raw.profileMax) : DEFAULT_CONFIG.profileMax,
@@ -153,7 +159,7 @@ export function loadConfig(home = getHakimemHome()) {
       sessionGapNotice: raw.sessionGapNotice !== false,
     }
   } catch {
-    return { ...DEFAULT_CONFIG, hitStopwords: [] }
+    return withDefaults(DEFAULT_CONFIG.promptLang)
   }
 }
 

@@ -262,7 +262,15 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
               .filter((x) => x.df / total >= 0.03)
               .sort((a, b) => b.df - a.df)
             if (hot.length > 0) {
-              dfHint = `⚠️ 关键词「${hot.slice(0, 3).map((x) => `${x.k}（库内 ${Math.round((x.df / total) * 100)}%）`).join('、')}」过于通用，建议改用更具体的词。`
+              const sep = L('list.separator')
+              const list = hot
+                .slice(0, 3)
+                .map((x) => L('remember.msg.genericKeywordItem', {
+                  keyword: x.k,
+                  percent: Math.round((x.df / total) * 100),
+                }))
+                .join(sep)
+              dfHint = L('remember.msg.genericKeywords', { list })
             }
           }
         } catch {
@@ -305,7 +313,13 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           const after = db.findById(merged.id)?.row
           const kwText = (after?.keywords ?? keywords).join(' / ')
           selfId = merged.id
-          receipt = `✅ 已合并到已有条目（${targetScope} | ${level}，id=${merged.id}）。项目：${after?.project ?? project}。关键词：${kwText}。无需重复调用本工具。`
+          receipt = L('remember.msg.merged', {
+            scope: targetScope,
+            level,
+            id: merged.id,
+            project: after?.project ?? project,
+            keywords: kwText,
+          })
         } else {
           const row = db.insert({
             level,
@@ -321,7 +335,13 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           })
           markWritten(conversationId, [row.id], store.home)
           selfId = row.id
-          receipt = `✅ 记忆已写入（${targetScope} | ${level}，id=${row.id}）。项目：${row.project ?? project}。关键词：${row.keywords.join(' / ')}。无需重复调用本工具。`
+          receipt = L('remember.msg.written', {
+            scope: targetScope,
+            level,
+            id: row.id,
+            project: row.project ?? project,
+            keywords: row.keywords.join(' / '),
+          })
         }
 
         const archivedIds = []
@@ -356,13 +376,16 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           }
         }
 
+        const sep = L('list.separator')
         const replaceParts = []
-        if (archivedIds.length > 0) replaceParts.push(`已自动归档被取代的旧条目：${archivedIds.join('、')}。`)
+        if (archivedIds.length > 0) {
+          replaceParts.push(L('remember.msg.archivedReplaced', { ids: archivedIds.join(sep) }))
+        }
         if (replacesMissing.length > 0) {
-          replaceParts.push(`⚠️ 以下 replaces id 未找到或前缀有歧义（未做猜测，请用完整 id 处理）：${replacesMissing.join('、')}。`)
+          replaceParts.push(L('remember.msg.replacesMissing', { ids: replacesMissing.join(sep) }))
         }
         if (replacesBlocked.length > 0) {
-          replaceParts.push(`⚠️ 跨库保护：工作区写入不能自动归档全局记忆（${replacesBlocked.join('、')}），如需取代全局条目请写入全局库或单独调用 memory_update。`)
+          replaceParts.push(L('remember.msg.replacesCrossDbBlocked', { ids: replacesBlocked.join(sep) }))
         }
         const replaceSuffix = replaceParts.length > 0 ? ` ${replaceParts.join(' ')}` : ''
         return `${receipt}${replaceSuffix}${dfHint ? ` ${dfHint}` : ''}${firstCreateNotice}`
@@ -390,7 +413,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
       },
       async execute(args) {
         const query = typeof args?.query === 'string' ? args.query.trim() : ''
-        if (!query) throw new Error('memory_search: query 必填且不能为空（例：{"query": "关键词"}）；浏览项目全貌请用 memory_project')
+        if (!query) throw new Error(L('search.error.queryRequired'))
 
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_search', args, getRoots())
         const seen = readSeenSet(conversationId, store.home)
@@ -469,10 +492,10 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         markSearched(conversationId, hits.map((h) => h.id), store.home)
 
         const reordered = [...hits].sort((a, b) => (a.updated_at ?? 0) - (b.updated_at ?? 0))
-        const baseNote = '若多条记忆互相冲突，先结合事实判断哪条已过时（时间戳仅作参考）；无法判断时请保留两条并交由用户确认。'
+        const baseNote = L('search.note.conflict')
         const note =
           hits.length === 0 && !explicitLevels
-            ? `${baseNote}本次零命中：默认检索范围是 fact/lesson/topic/rules，soul 与 user 层不参与默认检索（要查它们请显式传 level="soul,user"）；若工作区未信任或尚未写入记忆，也可能只检索了全局库。`
+            ? L('search.note.zeroHits', { baseNote })
             : baseNote
 
         const lines = [note]
@@ -482,10 +505,18 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
           const snippet = contentMax > 0 ? String(h.content).slice(0, contentMax) : String(h.content)
           const about = kw.length > 0 ? kw.join(', ') : `${snippet.slice(0, 40)}…`
           const scopePrefix = row?.scope === 'global' ? 'global' : 'ws'
-          const proj = `${scopePrefix} | ${projectLabel(row?.project ?? null, lang)} : ${h.level}`
+          const proj = projectLabel(row?.project ?? null, lang)
           const rel = relativeTime(h.updated_at ?? null, lang)
-          const refutedTag = row?.refuted_by ? `（已被 ${row.refuted_by} 取代）` : ''
-          lines.push(`[${proj}] [${h.id}] [${rel}] 关于：${about}${refutedTag}`)
+          const refutedTag = row?.refuted_by ? L('search.refutedTag', { id: row.refuted_by }) : ''
+          lines.push(L('search.resultLine', {
+            scope: scopePrefix,
+            project: proj,
+            level: h.level,
+            id: h.id,
+            rel,
+            about,
+            refutedTag,
+          }))
           if (explain && h.explain) {
             lines.push(
               `  bm25=${h.explain.bm25} importance=${h.explain.importance} recencyWeight=${h.explain.recencyWeight} status=${row?.status ?? 'active'} score=${Math.round(h.score * 1000) / 1000}`,
@@ -509,28 +540,40 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
       },
       async execute(args) {
         const id = typeof args?.id === 'string' ? args.id.trim() : ''
-        if (!id) throw new Error('memory_read: id 不能为空')
+        if (!id) throw new Error(L('read.error.idRequired'))
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_read', args, getRoots())
         const matches = store.findByIdAll(id, wsRoot)
-        if (matches.length === 0) return '未找到该记忆。'
+        if (matches.length === 0) return L('read.msg.notFound')
         if (matches.length > 1) {
-          const list = matches.map((m) => `[${m.scope} | ${m.level}:${m.row.id}]`).join('、')
-          return `短 id 命中 ${matches.length} 条记忆（前缀碰撞），请改用完整 id 重读：${list}`
+          const list = matches.map((m) => `[${m.scope} | ${m.level}:${m.row.id}]`).join(L('list.separator'))
+          return L('read.msg.ambiguous', { count: matches.length, list })
         }
         const { scope, row } = matches[0]
         markAccessed(conversationId, [row.id], store.home)
         const parts = [
-          `[${scope} | ${row.level}] ${row.title ?? ''}（${row.status} | importance=${row.importance}）`,
+          L('read.headerFormat', {
+            scope,
+            level: row.level,
+            title: row.title ?? '',
+            status: row.status,
+            importance: row.importance,
+          }),
           `id: ${row.id}`,
         ]
-        if (row.project) parts.push(`项目：${row.project}`)
-        if (row.subcategory) parts.push(`子类：${row.subcategory}`)
-        if (row.goal) parts.push(`目标：${row.goal}`)
-        if (row.refuted_by) parts.push(`已被取代：${row.refuted_by}`)
-        if (row.keywords.length > 0) parts.push(`关键词：${row.keywords.join(', ')}`)
-        parts.push(`最后更新：${formatIsoSafe(row.updated_at)} [${relativeTime(row.updated_at, lang)}]`)
+        if (row.project) parts.push(L('read.field.project', { value: row.project }))
+        if (row.subcategory) parts.push(L('read.field.subcategory', { value: row.subcategory }))
+        if (row.goal) parts.push(L('read.field.goal', { value: row.goal }))
+        if (row.refuted_by) parts.push(L('read.field.refutedBy', { value: row.refuted_by }))
+        if (row.keywords.length > 0) parts.push(L('read.field.keywords', { value: row.keywords.join(', ') }))
+        parts.push(L('read.field.updatedAt', {
+          value: formatIsoSafe(row.updated_at),
+          rel: relativeTime(row.updated_at, lang),
+        }))
         if (row.last_verified_at) {
-          parts.push(`上次确认：${formatIsoSafe(row.last_verified_at)} [${relativeTime(row.last_verified_at, lang)}]`)
+          parts.push(L('read.field.lastVerifiedAt', {
+            value: formatIsoSafe(row.last_verified_at),
+            rel: relativeTime(row.last_verified_at, lang),
+          }))
         }
         if (row.editHistory_infoFrom) parts.push(`editHistory: ${row.editHistory_infoFrom}`)
         parts.push('')
@@ -562,15 +605,15 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
       },
       async execute(args) {
         const id = typeof args?.id === 'string' ? args.id.trim() : ''
-        if (!id) throw new Error('memory_update: id 不能为空')
+        if (!id) throw new Error(L('update.error.idRequired'))
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_update', args, getRoots())
         const matches = store.findByIdAll(id, wsRoot)
         if (matches.length > 1) {
-          const list = matches.map((m) => `${m.scope}|${m.level}:${m.row.id} ${m.row.content.slice(0, 30)}`).join('；')
-          throw new Error(`memory_update: 短 id "${id}" 命中 ${matches.length} 条（${list}），请改用完整 id`)
+          const list = matches.map((m) => `${m.scope}|${m.level}:${m.row.id} ${m.row.content.slice(0, 30)}`).join(L('list.semicolon'))
+          throw new Error(L('update.error.ambiguous', { id, count: matches.length, list }))
         }
         const found = matches[0]
-        if (!found) return '更新失败：未找到该记忆。'
+        if (!found) return L('update.msg.notFound')
 
         const patch = {}
         if (typeof args?.content === 'string' && args.content.trim()) patch.content = args.content.trim()
@@ -595,21 +638,23 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
             const refMatches = store.findByIdAll(rawRef, wsRoot)
             if (refMatches.length !== 1) {
               throw new Error(
-                `memory_update: refuted_by "${rawRef}" ${refMatches.length === 0 ? '没有匹配的记忆' : `命中 ${refMatches.length} 条（歧义）`}，请用完整 id 指向取代它的那条记忆`,
+                refMatches.length === 0
+                  ? L('update.error.refutedByMissing', { ref: rawRef })
+                  : L('update.error.refutedByAmbiguous', { ref: rawRef, count: refMatches.length }),
               )
             }
             if (refMatches[0].row.id === found.row.id) {
-              throw new Error('memory_update: refuted_by 不能指向自己')
+              throw new Error(L('update.error.refutedBySelf'))
             }
             if (found.scope === 'global' && refMatches[0].scope === 'workspace') {
-              throw new Error('memory_update: 全局记忆的 refuted_by 不能指向工作区记忆，请先将取代结论写入全局库')
+              throw new Error(L('update.error.refutedByCrossDb'))
             }
             patch.refuted_by = refMatches[0].row.id
           }
         }
 
         if (Object.keys(patch).length === 0) {
-          return `✅ 无字段变更（${found.scope} | ${found.level} ${found.row.id}）。`
+          return L('update.msg.noChanges', { scope: found.scope, level: found.level, id: found.row.id })
         }
 
         const sessionState = readSession(conversationId, store.home)
@@ -622,8 +667,8 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         const ok = found.db.update(found.level, found.row.id, patch)
         if (ok) markWritten(conversationId, [found.row.id], store.home)
         return ok
-          ? `✅ 已更新（${found.scope} | ${found.level} ${found.row.id}）。`
-          : '更新失败：目标记录更新未生效。'
+          ? L('update.msg.updated', { scope: found.scope, level: found.level, id: found.row.id })
+          : L('update.msg.failed')
       },
     },
 
@@ -640,7 +685,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
       },
       async execute(args) {
         const project = typeof args?.project === 'string' ? args.project.trim() : ''
-        if (!project) throw new Error('memory_project: project 不能为空')
+        if (!project) throw new Error(L('project.error.required'))
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_project', args, getRoots())
         maybeAnchorProject(conversationId, project, store.home, lang)
         markProjectQueried(conversationId, project, store.home, lang)
@@ -664,13 +709,17 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
       },
       async execute(args) {
         const id = typeof args?.id === 'string' ? args.id.trim() : ''
-        if (!id) throw new Error('memory_find_similar: id 不能为空')
+        if (!id) throw new Error(L('similar.error.idRequired'))
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_find_similar', args, getRoots())
         const matches = store.findByIdAll(id, wsRoot)
-        if (matches.length === 0) throw new Error(`memory_find_similar: 未找到记忆 ${id.slice(0, 12)}`)
+        if (matches.length === 0) throw new Error(L('similar.error.notFound', { id: id.slice(0, 12) }))
         if (matches.length > 1) {
           throw new Error(
-            `memory_find_similar: 短 id "${id}" 命中 ${matches.length} 条（${matches.map((m) => `${m.scope}|${m.level}:${m.row.id}`).join('；')}），请改用完整 id`,
+            L('similar.error.ambiguous', {
+              id,
+              count: matches.length,
+              list: matches.map((m) => `${m.scope}|${m.level}:${m.row.id}`).join(L('list.semicolon')),
+            }),
           )
         }
         const found = matches[0]
@@ -689,11 +738,16 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
 
         const hits = findSimilar(found.row.content, candidates, k, lang)
         markSearched(conversationId, hits.map((h) => h.id), store.home)
-        if (hits.length === 0) return '未找到其他相似记忆。'
+        if (hits.length === 0) return L('similar.msg.none')
         return hits
           .map((h) => {
             const snippet = contentMax > 0 ? h.content.slice(0, contentMax) : h.content
-            return `[${h.level} ${h.id}] 相似度 ${h.similarity.toFixed(3)} ${snippet}`
+            return L('similar.msg.hit', {
+              level: h.level,
+              id: h.id,
+              similarity: h.similarity.toFixed(3),
+              snippet,
+            })
           })
           .join('\n')
       },
@@ -720,7 +774,13 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         const res = finishDream(store, wsRoot, conversationId, {
           summary: typeof args?.summary === 'string' ? args.summary : '',
         })
-        return `✅ Dream 封存完成（T=${formatIsoSafe(res.T)}）：全局库复查确认 ${res.stamped.global} 条，工作区库复查确认 ${res.stamped.workspace} 条；增量备份 global=${res.backup.global} workspace=${res.backup.workspace}。`
+        return L('dream.msg.finish', {
+          T: formatIsoSafe(res.T),
+          global: res.stamped.global,
+          workspace: res.stamped.workspace,
+          backupGlobal: res.backup.global,
+          backupWorkspace: res.backup.workspace,
+        })
       },
     },
 
@@ -739,7 +799,7 @@ export function createMemoryTools(store, { getRoots = () => [] } = {}) {
         const { wsRoot, conversationId } = resolveCallContext(store, 'memory_status', args, getRoots())
         if (action === 'backup') {
           const res = store.backupAll(wsRoot)
-          return `增量备份结果：global.db.bak=${res.global}，workspace memory.db.bak=${res.workspace}`
+          return L('status.msg.backup', { global: res.global, workspace: res.workspace })
         }
         const st = store.stats(wsRoot)
         const sess = readSession(conversationId, store.home)

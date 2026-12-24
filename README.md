@@ -45,8 +45,10 @@ npm test                         # 运行单元测试与集成测试
 
 - **七层记忆与 MCP 工具**：分层模型涵盖 `soul` / `user` / `project`（`overview`、`structure`、`decisions`、`quotes`、`ops`、`todo`）/ `rules` / `fact` / `lesson` / `topic`。高频直调工具：`memory_remember`、`memory_search`、`memory_project`、`memory_read`、`memory_update`；按需加载工具：`memory_find_similar`、`memory_dream`、`memory_status`。
 - **常用配置与环境变量**（`~/.gemini/config/hakimem/config.json`）：
+  - `promptLang`（默认 `"zh"`；可选 `"en"` / `"auto"` 自动探测系统语言，也接受 `zh-CN`、`en-US` 等区域码并归一化）。控制注入框架词、工具描述/回执、反思与 `/dream` 提示词及 CLI 文案；语言包位于 `prompts/<lang>/`（当前含 `zh`、`en`），缺失文件或键会逐级回退到 `zh`。
   - `reflectMode`（默认 `"preinvocation"`，可选 `"stop"` / `"off"`）、`reflectTurns`（默认 `7`）、`reflectSteps`（默认 `15`）、`idleGapMinutes`（默认 `120`，`0` 为关闭）、`sessionGapNotice`（默认 `true`）。
-  - 环境变量覆盖：`HAKIMEM_DISABLE_REFLECT=1`、`HAKIMEM_REFLECT_MODE=preinvocation|stop|off`（优先级高于 `config.json`）、`HAKIMEM_DISABLE_TIME_SENSE=1`。
+  - 环境变量覆盖：`HAKIMEM_PROMPT_LANG`（优先级高于 `config.json` 的 `promptLang`）、`HAKIMEM_DISABLE_REFLECT=1`、`HAKIMEM_REFLECT_MODE=preinvocation|stop|off`、`HAKIMEM_DISABLE_TIME_SENSE=1`。
+  - 说明：`rules/AGENTS.md` 与 `skills/*/SKILL.md` 属于 Antigravity 插件静态文件，目前固定为中文，不随 `promptLang` 切换。
 
 ---
 
