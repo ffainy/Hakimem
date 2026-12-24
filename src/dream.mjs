@@ -35,7 +35,7 @@ function formatRow(r, labels) {
   const head = r.content.replace(/\s+/g, ' ').trim()
   const meta = [r.scope === 'global' ? 'global' : 'ws', r.level]
   if (r.level === 'project' && r.subcategory) meta.push(r.subcategory)
-  if (r.title) meta.push(`《${r.title}》`)
+  if (r.title) meta.push(fillTemplate(labels.titleFormat, { title: r.title }))
   if (r.status !== 'active') meta.push(r.status)
   const verifiedStr = r.last_verified_at ? formatTime(r.last_verified_at) : labels.neverVerified
   meta.push(`${r.id} ${labels.updatedLabel}:${formatTime(r.updated_at)} ${labels.verifiedLabel}:${verifiedStr}`)
@@ -95,6 +95,7 @@ export function prepareDream(store, wsRoot, conversationId) {
     updatedLabel: lbl('dream.row.updatedLabel'),
     verifiedLabel: lbl('dream.row.verifiedLabel'),
     neverVerified: lbl('dream.row.neverVerified'),
+    titleFormat: lbl('dream.row.titleFormat'),
   }
 
   const sections = []
@@ -113,7 +114,7 @@ export function prepareDream(store, wsRoot, conversationId) {
     )
     let body
     if (round.kind === 'project-summary') {
-      body = resolveSlotText('dream-project-summary', { projects: round.projects.join('、') }, lang)
+      body = resolveSlotText('dream-project-summary', { projects: round.projects.join(lbl('list.separator')) }, lang)
     } else {
       const groupsText = round.groups
         .map((g) => {

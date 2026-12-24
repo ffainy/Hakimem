@@ -45,8 +45,10 @@ npm test                         # Run unit and integration tests
 
 - **Seven-Layer Model & MCP Tools**: Layers cover `soul` / `user` / `project` (`overview`, `structure`, `decisions`, `quotes`, `ops`, `todo`) / `rules` / `fact` / `lesson` / `topic`. Eager tools: `memory_remember`, `memory_search`, `memory_project`, `memory_read`, `memory_update`; lazy tools: `memory_find_similar`, `memory_dream`, `memory_status`.
 - **Configuration & Env Overrides** (`~/.gemini/config/hakimem/config.json`):
+  - `promptLang` (default `"zh"`; accepts `"en"`, `"auto"` to detect the system locale, and region codes such as `zh-CN` / `en-US` which are normalized). Controls injected labels, tool descriptions/receipts, reflection and `/dream` prompts, and CLI messages. Language packs live in `prompts/<lang>/` (currently `zh` and `en`); missing files or keys fall back to `zh` key by key.
   - `reflectMode` (default `"preinvocation"`, or `"stop"` / `"off"`), `reflectTurns` (default `7`), `reflectSteps` (default `15`), `idleGapMinutes` (default `120`, `0` disables), `sessionGapNotice` (default `true`).
-  - Environment variables: `HAKIMEM_DISABLE_REFLECT=1`, `HAKIMEM_REFLECT_MODE=preinvocation|stop|off` (overrides `config.json`), `HAKIMEM_DISABLE_TIME_SENSE=1`.
+  - Environment variables: `HAKIMEM_PROMPT_LANG` (overrides `promptLang` in `config.json`), `HAKIMEM_DISABLE_REFLECT=1`, `HAKIMEM_REFLECT_MODE=preinvocation|stop|off` (overrides `config.json`), `HAKIMEM_DISABLE_TIME_SENSE=1`.
+  - Note: `rules/AGENTS.md` and `skills/*/SKILL.md` are static Antigravity plugin files and currently remain in Chinese; they do not follow `promptLang`.
 
 ---
 

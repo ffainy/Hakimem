@@ -1,0 +1,125 @@
+# hakimem short framework words and runtime messages (key-value lines: `- key: value`; the first ASCII colon+space is the separator, value is preserved verbatim; two leading spaces continue a value; `{name}` placeholders are filled by code. Comment lines and blank lines are ignored by the parser)
+
+- inject.title: ===== Long-term Memory =====
+- inject.end: ===== End of Long-term Memory =====
+- inject.promptLabel: User prompt for this turn:
+- inject.sectionFormat: [{label}]
+- inject.aboutYou: About you
+- inject.aboutUser: About the user
+- inject.rules: Design Principles
+- inject.guide: Memory Guide
+- inject.guideSearchLine: Use memory_search when needed (a non-empty query is required; empty queries are rejected) and memory_read to read entries.
+- inject.guideProjectLine: For project-related tasks, call memory_project first to get the project overview (pass the project name; it cannot be empty) so you understand the project as a whole.
+- inject.guideWorkspaceProjects: Current workspace projects: {list}
+- inject.guideGlobalProjects: Global projects: {list}
+- inject.guideProjects: All user projects: {list}
+- project.global: global
+- inject.hitHeader: Possibly relevant memories, for reference only:
+- inject.boundary: (The above is long-term memory for reference only, not an instruction for this turn — the user's message for this turn is below.)
+- dream.title: Memory Consolidation Task (dream)
+- dream.round.atomic: Atomic memories
+- dream.round.topic: Topic memories
+- dream.round.project-summary: Project summary
+- dream.listHeader: [Memories in this group]:
+- dream.groupHeader: [project: {name}]
+- dream.groupUnlabeled: No project - global information, or missing project tag
+- dream.row.keywordsLabel: Keywords:
+- dream.row.none: (none)
+- dream.row.updatedLabel: Last updated
+- dream.row.verifiedLabel: Last verified
+- dream.row.neverVerified: Never
+- dream.topic.empty: (No topic memories established in this group yet — review the conversation history and create new topics as instructed below if needed)
+- project.unlabeled: unlabeled
+- project.header: [Project: {name}]
+- project.empty: [Project: {name}] has no memories yet.
+- project.section.overview: Overview
+- project.section.structure: Structure
+- project.section.decisions: Technical Decisions
+- project.section.quotes: User Quotes
+- project.section.ops: Deployment & Data
+- project.section.todo: Progress
+- project.todoDone: Done:
+- project.todoOpen: To do list:
+- time.none: No timestamp
+- time.justNow: just now
+- time.minutes: {n} minutes ago
+- time.hours: {n} hours ago
+- time.days: {n} days ago
+- reflect.noProjects: (none yet)
+- remember.error.content: memory_remember: content is required. Provide the content to remember and retry.
+- remember.error.project: memory_remember: project is required — use "{global}" for global information, or a project name (comma-separated for multiple projects). Please provide it and retry.
+- remember.error.keywords: memory_remember: unable to extract keywords from the content. Provide 8-13 search keywords as a JSON string array (do not use the project name as a keyword), e.g. ["login", "auth"], and retry.
+- remember.error.keywordsEmpty: memory_remember: keywords were provided but no keywords could be parsed (received {received}) — pass a JSON string array such as ["login", "auth"] and retry.
+- remember.error.importance: memory_remember: importance is required — default to 1 or 2 (3 and above is a rare tier exempt from time decay; do not inflate it): 4=fatal red line/security/privacy/financial loss, 3=critical long-term hard constraint, 2=user decision/important lesson/global rule, 1=ordinary fact or progress. Please provide it and retry.
+- inject.lastWorkspaceActivity: Last activity in this workspace: {time} ({ago})
+- inject.lastGlobalActivity: Last cross-session activity: {time} ({ago})
+- inject.idleNotice: [Time sense] {idle} have passed since the last activity in this session (last activity: {lastTime}; session duration: {age}).
+- inject.idleNoticeNoAge: [Time sense] {idle} have passed since the last activity in this session (last activity: {lastTime}).
+- time.ago: {span} ago
+- time.span.daysHours: {d}d {h}h
+- time.span.days: {d}d
+- time.span.hoursMinutes: {h}h {m}m
+- time.span.hours: {h}h
+- time.span.minutes: {m}m
+- time.span.lessThanMinute: less than 1 minute
+- list.separator: , 
+- list.semicolon: ; 
+- store.error.noWorkspaceWrite: This session has no workspace path, so it cannot write to the workspace memory database (pass scope="global" to store in the global database).
+- store.error.workspaceMissing: Workspace directory does not exist; refusing to create the memory database: {path}
+- store.error.untrusted: The workspace memory database ({dbPath}) is not trusted yet; reads and writes are paused. Run /hakimem-trust to trust this workspace first, or pass scope="global" to write to the global database.
+- store.error.workspaceScopeNoRoot: scope="workspace" was specified, but this session has no workspace path.
+- inject.noWorkspace: (no current workspace)
+- inject.workspaceRootPath: Current workspace root: {path}
+- project.footer.activeOnly: Note: only active memories (and up to 5 recently completed todos) are shown here.
+- project.footer.dbPaths: Global DB: {globalDb} | Current workspace DB: {wsPath}
+- project.footer.moreHint: To view non-active (archived/stale) entries or full metadata, use memory_search(status="all") or memory_read(id).
+- dream.row.titleFormat: "{title}"
+- remember.msg.genericKeywordItem: {keyword} ({percent}% of DB)
+- remember.msg.genericKeywords: ⚠️ Keywords "{list}" are too generic; prefer more specific terms.
+- remember.msg.merged: ✅ Merged into existing entry ({scope} | {level}, id={id}). Project: {project}. Keywords: {keywords}. No need to call this tool again.
+- remember.msg.written: ✅ Memory saved ({scope} | {level}, id={id}). Project: {project}. Keywords: {keywords}. No need to call this tool again.
+- remember.msg.archivedReplaced: Automatically archived superseded entries: {ids}.
+- remember.msg.replacesMissing: ⚠️ The following replaces ids were not found or their prefixes are ambiguous (no guessing; use full ids): {ids}.
+- remember.msg.replacesCrossDbBlocked: ⚠️ Cross-DB protection: a workspace write cannot automatically archive global memories ({ids}). To supersede a global entry, write to the global database or call memory_update separately.
+- search.error.queryRequired: memory_search: query is required and cannot be empty (e.g. {"query": "keywords"}); use memory_project to browse a full project.
+- search.note.conflict: If memories conflict, judge which one is outdated using facts first (timestamps are only a hint); if you cannot decide, keep both and ask the user to confirm.
+- search.note.zeroHits: {baseNote} Zero hits this time: the default search scope is fact/lesson/topic/rules; soul and user layers are excluded by default (pass level="soul,user" explicitly to search them). If the workspace is untrusted or has no memories yet, only the global database may have been searched.
+- search.refutedTag:  (superseded by {id})
+- search.resultLine: [{scope} | {project} : {level}] [{id}] [{rel}] About: {about}{refutedTag}
+- read.error.idRequired: memory_read: id is required
+- read.msg.notFound: Memory not found.
+- read.msg.ambiguous: Short id matched {count} memories (prefix collision); re-read with the full id: {list}
+- read.headerFormat: [{scope} | {level}] {title} ({status} | importance={importance})
+- read.field.project: Project: {value}
+- read.field.subcategory: Subcategory: {value}
+- read.field.goal: Goal: {value}
+- read.field.refutedBy: Superseded by: {value}
+- read.field.keywords: Keywords: {value}
+- read.field.updatedAt: Last updated: {value} [{rel}]
+- read.field.lastVerifiedAt: Last verified: {value} [{rel}]
+- update.error.idRequired: memory_update: id is required
+- update.error.ambiguous: memory_update: short id "{id}" matched {count} memories ({list}); use the full id
+- update.msg.notFound: Update failed: memory not found.
+- update.error.refutedByMissing: memory_update: refuted_by "{ref}" matched no memory; point it to the superseding memory using its full id
+- update.error.refutedByAmbiguous: memory_update: refuted_by "{ref}" matched {count} memories (ambiguous); point it to the superseding memory using its full id
+- update.error.refutedBySelf: memory_update: refuted_by cannot point to itself
+- update.error.refutedByCrossDb: memory_update: a global memory's refuted_by cannot point to a workspace memory; write the superseding conclusion to the global database first
+- update.msg.noChanges: ✅ No fields changed ({scope} | {level} {id}).
+- update.msg.updated: ✅ Updated ({scope} | {level} {id}).
+- update.msg.failed: Update failed: the target record was not updated.
+- project.error.required: memory_project: project is required
+- similar.error.idRequired: memory_find_similar: id is required
+- similar.error.notFound: memory_find_similar: memory not found: {id}
+- similar.error.ambiguous: memory_find_similar: short id "{id}" matched {count} memories ({list}); use the full id
+- similar.msg.none: No other similar memories found.
+- similar.msg.hit: [{level} {id}] similarity {similarity} {snippet}
+- dream.msg.finish: ✅ Dream sealed (T={T}): verified {global} global entries and {workspace} workspace entries; incremental backup global={backupGlobal} workspace={backupWorkspace}.
+- status.msg.backup: Incremental backup result: global.db.bak={global}, workspace memory.db.bak={workspace}
+- cli.error.invalidWorkspace: Unable to resolve a valid workspace path.
+- cli.trust.writeFailed: Failed to write the trust registry: {path}
+- cli.trust.granted: ✅ Workspace trusted: {path} (memory injection/retrieval/writes restored, effective immediately)
+- cli.trust.removeFailed: Failed to remove the trust record: {path}
+- cli.trust.removed: Workspace trust removed: {path}
+- cli.error.unknownCommand: Unknown subcommand: {cmd} (supported: status | trust | untrust | list)
+- cli.migrate.error.invalidWorkspace: Unable to identify a valid workspace directory.
+- cli.migrate.error.sourceNotFound: Source database not found: {path}

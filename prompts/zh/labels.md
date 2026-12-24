@@ -1,4 +1,4 @@
-# hakimem 短框架词（键值行：`- key: value`，首个半角冒号+空格为分隔符，value 原样保留；行首两格缩进为续行；{name} 占位符由代码填充。此注释行与空行会被解析器忽略）
+# hakimem 短框架词与运行时文案（键值行：`- key: value`，首个半角冒号+空格为分隔符，value 原样保留；行首两格缩进为续行；{name} 占位符由代码填充。此注释行与空行会被解析器忽略）
 
 - inject.title: ===== 长期记忆 =====
 - inject.end: ===== 长期记忆结束 =====
@@ -62,3 +62,64 @@
 - time.span.hours: {h} 小时
 - time.span.minutes: {m} 分钟
 - time.span.lessThanMinute: 不足 1 分钟
+- list.separator: 、
+- list.semicolon: ；
+- store.error.noWorkspaceWrite: 当前会话无工作区路径，无法写入工作区记忆库（可传 scope="global" 存入全局库）。
+- store.error.workspaceMissing: 工作区目录不存在，已拒绝创建记忆库：{path}
+- store.error.untrusted: 当前工作区记忆库（{dbPath}）尚未信任，已暂停写入与读取。请先执行 /hakimem-trust 信任该工作区，或传 scope="global" 写入全局库。
+- store.error.workspaceScopeNoRoot: 指定 scope="workspace" 但当前会话无工作区路径。
+- inject.noWorkspace: （当前无工作区）
+- inject.workspaceRootPath: 当前工作区根路径：{path}
+- project.footer.activeOnly: 说明：此处只提供 active 的记忆（及最近 5 条已完成 todo）。
+- project.footer.dbPaths: 全局库：{globalDb} ｜ 当前工作区库：{wsPath}
+- project.footer.moreHint: 若需查看非 active（archived/stale）条目或完整元数据，请用 memory_search(status="all") 或 memory_read(id)。
+- dream.row.titleFormat: 《{title}》
+- remember.msg.genericKeywordItem: {keyword}（库内 {percent}%）
+- remember.msg.genericKeywords: ⚠️ 关键词「{list}」过于通用，建议改用更具体的词。
+- remember.msg.merged: ✅ 已合并到已有条目（{scope} | {level}，id={id}）。项目：{project}。关键词：{keywords}。无需重复调用本工具。
+- remember.msg.written: ✅ 记忆已写入（{scope} | {level}，id={id}）。项目：{project}。关键词：{keywords}。无需重复调用本工具。
+- remember.msg.archivedReplaced: 已自动归档被取代的旧条目：{ids}。
+- remember.msg.replacesMissing: ⚠️ 以下 replaces id 未找到或前缀有歧义（未做猜测，请用完整 id 处理）：{ids}。
+- remember.msg.replacesCrossDbBlocked: ⚠️ 跨库保护：工作区写入不能自动归档全局记忆（{ids}），如需取代全局条目请写入全局库或单独调用 memory_update。
+- search.error.queryRequired: memory_search: query 必填且不能为空（例：{"query": "关键词"}）；浏览项目全貌请用 memory_project
+- search.note.conflict: 若多条记忆互相冲突，先结合事实判断哪条已过时（时间戳仅作参考）；无法判断时请保留两条并交由用户确认。
+- search.note.zeroHits: {baseNote}本次零命中：默认检索范围是 fact/lesson/topic/rules，soul 与 user 层不参与默认检索（要查它们请显式传 level="soul,user"）；若工作区未信任或尚未写入记忆，也可能只检索了全局库。
+- search.refutedTag: （已被 {id} 取代）
+- search.resultLine: [{scope} | {project} : {level}] [{id}] [{rel}] 关于：{about}{refutedTag}
+- read.error.idRequired: memory_read: id 不能为空
+- read.msg.notFound: 未找到该记忆。
+- read.msg.ambiguous: 短 id 命中 {count} 条记忆（前缀碰撞），请改用完整 id 重读：{list}
+- read.headerFormat: [{scope} | {level}] {title}（{status} | importance={importance}）
+- read.field.project: 项目：{value}
+- read.field.subcategory: 子类：{value}
+- read.field.goal: 目标：{value}
+- read.field.refutedBy: 已被取代：{value}
+- read.field.keywords: 关键词：{value}
+- read.field.updatedAt: 最后更新：{value} [{rel}]
+- read.field.lastVerifiedAt: 上次确认：{value} [{rel}]
+- update.error.idRequired: memory_update: id 不能为空
+- update.error.ambiguous: memory_update: 短 id "{id}" 命中 {count} 条（{list}），请改用完整 id
+- update.msg.notFound: 更新失败：未找到该记忆。
+- update.error.refutedByMissing: memory_update: refuted_by "{ref}" 没有匹配的记忆，请用完整 id 指向取代它的那条记忆
+- update.error.refutedByAmbiguous: memory_update: refuted_by "{ref}" 命中 {count} 条（歧义），请用完整 id 指向取代它的那条记忆
+- update.error.refutedBySelf: memory_update: refuted_by 不能指向自己
+- update.error.refutedByCrossDb: memory_update: 全局记忆的 refuted_by 不能指向工作区记忆，请先将取代结论写入全局库
+- update.msg.noChanges: ✅ 无字段变更（{scope} | {level} {id}）。
+- update.msg.updated: ✅ 已更新（{scope} | {level} {id}）。
+- update.msg.failed: 更新失败：目标记录更新未生效。
+- project.error.required: memory_project: project 不能为空
+- similar.error.idRequired: memory_find_similar: id 不能为空
+- similar.error.notFound: memory_find_similar: 未找到记忆 {id}
+- similar.error.ambiguous: memory_find_similar: 短 id "{id}" 命中 {count} 条（{list}），请改用完整 id
+- similar.msg.none: 未找到其他相似记忆。
+- similar.msg.hit: [{level} {id}] 相似度 {similarity} {snippet}
+- dream.msg.finish: ✅ Dream 封存完成（T={T}）：全局库复查确认 {global} 条，工作区库复查确认 {workspace} 条；增量备份 global={backupGlobal} workspace={backupWorkspace}。
+- status.msg.backup: 增量备份结果：global.db.bak={global}，workspace memory.db.bak={workspace}
+- cli.error.invalidWorkspace: 无法解析有效工作区路径。
+- cli.trust.writeFailed: 写入信任注册表失败：{path}
+- cli.trust.granted: ✅ 已信任工作区：{path}（记忆注入/检索/写入已恢复，立即生效）
+- cli.trust.removeFailed: 移除信任记录失败：{path}
+- cli.trust.removed: 已移除工作区信任：{path}
+- cli.error.unknownCommand: 未知子命令: {cmd}（支持 status | trust | untrust | list）
+- cli.migrate.error.invalidWorkspace: 无法识别有效工作区目录。
+- cli.migrate.error.sourceNotFound: 未找到源库文件：{path}

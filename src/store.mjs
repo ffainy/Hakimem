@@ -16,6 +16,7 @@ import {
   normalizePathKey,
   workspaceDbPath,
 } from './paths.mjs'
+import { fillTemplate, keyedValue } from './prompts.mjs'
 import {
   getWorkspaceTrustState,
   registerCreatedWorkspace,
@@ -33,6 +34,10 @@ export class HakimemStore {
 
   getGlobalDbPath() {
     return globalDbPath(this.home)
+  }
+
+  msg(key, params = {}) {
+    return fillTemplate(keyedValue('labels', key, this.config.promptLang), params)
   }
 
   getGlobalDb() {
@@ -69,15 +74,15 @@ export class HakimemStore {
    */
   getWorkspaceDbForWrite(wsRoot) {
     if (!wsRoot) {
-      throw new Error('当前会话无工作区路径，无法写入工作区记忆库（可传 scope="global" 存入全局库）。')
+      throw new Error(this.msg('store.error.noWorkspaceWrite'))
     }
     if (!existsSync(wsRoot)) {
-      throw new Error(`工作区目录不存在，已拒绝创建记忆库：${wsRoot}`)
+      throw new Error(this.msg('store.error.workspaceMissing', { path: wsRoot }))
     }
     const state = this.trustState(wsRoot)
     if (state === 'untrusted') {
       throw new Error(
-        `当前工作区记忆库（${workspaceDbPath(wsRoot)}）尚未信任，已暂停写入与读取。请先执行 /hakimem-trust 信任该工作区，或传 scope="global" 写入全局库。`,
+        this.msg('store.error.untrusted', { dbPath: workspaceDbPath(wsRoot) }),
       )
     }
     const dbFile = workspaceDbPath(wsRoot)
@@ -101,7 +106,7 @@ export class HakimemStore {
   resolveWriteScope({ level, project, scope = 'auto', wsRoot }) {
     if (scope === 'global') return 'global'
     if (scope === 'workspace') {
-      if (!wsRoot) throw new Error('指定 scope="workspace" 但当前会话无工作区路径。')
+      if (!wsRoot) throw new Error(this.msg('store.error.workspaceScopeNoRoot'))
       return 'workspace'
     }
 

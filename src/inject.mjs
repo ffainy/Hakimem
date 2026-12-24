@@ -95,16 +95,16 @@ export function buildProjectSectionText(store, wsRoot, project) {
 
   if (sections.length === 0) return null
 
-  const wsPath = wsRoot ? workspaceDbPath(wsRoot) : '（当前无工作区）'
+  const wsPath = wsRoot ? workspaceDbPath(wsRoot) : lbl('inject.noWorkspace')
   return [
     lbl('project.header', { name: project }),
     '',
     sections.join('\n\n'),
     '',
     '——',
-    '说明：此处只提供 active 的记忆（及最近 5 条已完成 todo）。',
-    `全局库：${store.getGlobalDbPath()} ｜ 当前工作区库：${wsPath}`,
-    '若需查看非 active（archived/stale）条目或完整元数据，请用 memory_search(status="all") 或 memory_read(id)。',
+    lbl('project.footer.activeOnly'),
+    lbl('project.footer.dbPaths', { globalDb: store.getGlobalDbPath(), wsPath }),
+    lbl('project.footer.moreHint'),
   ].join('\n')
 }
 
@@ -165,7 +165,7 @@ export function buildFirstTurnSnapshot(store, wsRoot, conversationId, { now = no
       lines.push(lbl('inject.guideGlobalProjects', { list: trunc(projNames.global).join(' / ') }))
     }
     if (wsRoot) {
-      lines.push(`当前工作区根路径：${wsRoot}`)
+      lines.push(lbl('inject.workspaceRootPath', { path: wsRoot }))
     }
     if (lastActivity) {
       const key =
